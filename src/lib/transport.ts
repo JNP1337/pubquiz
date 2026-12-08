@@ -9,8 +9,9 @@ export interface Transport {
   kind: 'supabase' | 'local'
 }
 
-const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+// The publishable key is meant to be public (it ships in the page anyway).
+const URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://mrbpsbupturqvhqdlxky.supabase.co'
+const KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_PsqPmojE5a0B8u8TVOAR7w_x2Gwa4-H'
 
 export const online = Boolean(URL && KEY)
 
