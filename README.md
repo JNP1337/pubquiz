@@ -1,32 +1,23 @@
-# React + TypeScript + Vite
+# Pubquiz
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Web-App für ein Pubquiz mit Beamer, Team-Handys und Quizmaster-Steuerung.
 
-Currently, two official plugins are available:
+- `#/host` – Quizmaster: Fragenkatalog (Excel-Vorlage) laden, Fragen einzeln freigeben, Runde schließen, Freitext bewerten, Rangliste zeigen
+- `#/beamer?code=XXXX` – Beamer-Ansicht (wird aus der Steuerung geöffnet)
+- `#/play?code=XXXX` – Team-Gerät (per QR-Code)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Fragetypen: ABCD, Freitext, Schieberegler, Reihenfolge, Zuordnen. Medien: Bild, Audio, Video.
 
-## React Compiler
+## Technik
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Statische Vite/React-Seite. Die Live-Verbindung läuft über Supabase Realtime (Broadcast), der Spielstand liegt im Browser des Quizmasters (und in dessen localStorage).
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```
+cp .env.example .env   # VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY eintragen
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Ohne Supabase-Daten läuft die App im Offline-Modus: Steuerung, Beamer und Teams funktionieren dann nur in Tabs desselben Browsers (zum Ausprobieren).
+
+Mediendateien, auf die der Fragenkatalog per Dateiname verweist, liegen in `public/media/`.
