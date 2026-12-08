@@ -142,3 +142,17 @@ tr.missing td { color: var(--muted); }
 .t-reveal { margin-top: 1rem; background: #233a2d; padding: .8em 1em; border-radius: 12px; }
 .t-points { font-size: 1.5rem; font-weight: 800; margin-top: .4rem; }
 .team .ranking { font-size: .95rem; }
+.clocks { float: right; display: inline-flex; gap: 1rem; }
+.clock { background: var(--panel2); padding: .2em .7em; border-radius: 8px; font-variant-numeric: tabular-nums; color: var(--text); }
+.clock.soon { background: var(--warn); color: #222; } .clock.over { background: var(--bad); }
+.clock small { opacity: .7; font-weight: 400; }
+details { margin-top: 1rem; } summary { cursor: pointer; color: var(--muted); }
+.q-tabs { display: flex; gap: .35rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.q-tabs button { padding: .45em .7em; min-width: 2.6em; }
+.q-tabs button.answered { background: #2a4a38; }
+.q-tabs button.active { outline: 3px solid var(--accent); }
+.q-tabs button.locked { opacity: .35; }
+.t-nav { display: flex; justify-content: space-between; margin-top: 1rem; }
+.t-finish { margin-top: 1.5rem; border-top: 1px solid #333849; padding-top: 1rem; }
+.saved { color: var(--ok); }
+.team-chip small { opacity: .7; }

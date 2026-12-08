@@ -117,7 +117,6 @@ export function currentQuestion(s: HostState): Question | undefined {
 export function toPublic(s: HostState): PublicState {
   const round = s.quiz.rounds[s.roundIdx]
   const q = currentQuestion(s)
-  const showQ = ['question', 'closed', 'reveal'].includes(s.phase) && q
   const p: PublicState = {
     code: s.code,
     title: s.quiz.title,
@@ -128,14 +127,17 @@ export function toPublic(s: HostState): PublicState {
     qIdx: s.qIdx,
     qCount: round?.questions.length ?? 0,
     teams: s.teams,
-    submitted: q ? Object.keys(s.answers[q.id] ?? {}) : [],
+    answeredAt: s.answeredAt,
+    done: Object.keys(s.done).filter(k => s.done[k]),
     sentAt: Date.now(),
   }
-  if (showQ) p.question = publicQuestion(q)
-  if (s.phase === 'question' && s.deadline) p.remainingMs = Math.max(0, s.deadline - Date.now())
+  if ((s.phase === 'question' || s.phase === 'reveal') && q) p.question = publicQuestion(q)
+  if (['question', 'roundEnd', 'reveal'].includes(s.phase) && round) {
+    p.questions = round.questions.slice(0, s.phase === 'question' ? s.unlocked : round.questions.length).map(publicQuestion)
+  }
   if (s.phase === 'reveal' && q) {
     p.solution = solutionText(q)
-    if (q.type !== 'free') p.points = Object.fromEntries(s.teams.map(t => [t.id, scoreFor(s, q, t.id)]))
+    if (q.type !== 'free' || s.grades[q.id]) p.points = Object.fromEntries(s.teams.map(t => [t.id, scoreFor(s, q, t.id)]))
   }
   if (s.phase === 'ranking' || s.phase === 'final') p.ranking = ranking(s, s.roundIdx)
   return p

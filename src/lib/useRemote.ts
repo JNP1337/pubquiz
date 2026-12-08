@@ -5,7 +5,6 @@ import { connect, type Transport } from './transport'
 /** Subscribes to the quizmaster's state for a room code. */
 export function useRemote(code: string | null) {
   const [state, setState] = useState<PublicState | null>(null)
-  const [deadline, setDeadline] = useState<number | undefined>()
   const [lastSeen, setLastSeen] = useState(0)
   const [transport, setTransport] = useState<Transport | null>(null)
   const latest = useRef(0)
@@ -18,11 +17,10 @@ export function useRemote(code: string | null) {
       latest.current = p.sentAt
       setState(p)
       setLastSeen(Date.now())
-      setDeadline(p.remainingMs !== undefined ? Date.now() + p.remainingMs : undefined)
     })
     const off2 = t.on('__connected', () => t.send('hello', {}))
     const iv = setInterval(() => { if (Date.now() - latest.current > 6000) t.send('hello', {}) }, 4000)
     return () => { off1(); off2(); clearInterval(iv); t.close(); setTransport(null) }
   }, [code])
-  return { state, deadline, transport, lastSeen }
+  return { state, transport, lastSeen }
 }

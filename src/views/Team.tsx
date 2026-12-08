@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { hashParams } from '../lib/hooks'
 import { uid } from '../lib/game'
 import { useRemote } from '../lib/useRemote'
@@ -7,9 +7,8 @@ import { online } from '../lib/transport'
 
 // In offline demo mode several teams share one browser, so keep team data per tab.
 const store = online ? localStorage : sessionStorage
-import { AnswerInput, isComplete } from '../components/AnswerInput'
+import { AnswerInput } from '../components/AnswerInput'
 import { MediaView } from '../components/MediaView'
-import { Timer } from '../components/Timer'
 import { RankingTable } from '../components/RankingTable'
 
 function defaultValue(q: PublicQuestion): unknown {
@@ -50,12 +49,15 @@ export function Team() {
   return <TeamPlay code={code} team={stored} onLeave={() => { store.removeItem(`pubquiz-team-${code}`); setCode(null) }} />
 }
 
+type Draft = { value: unknown; at: number }
+
 function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; name: string }; onLeave: () => void }) {
-  const { state: s, deadline, transport } = useRemote(code)
+  const { state: s, transport } = useRemote(code)
   const joined = s?.teams.some(t => t.id === team.id)
-  const q = s?.question
-  const draftKey = q ? `pubquiz-draft-${code}-${q.id}` : ''
-  const [draft, setDraft] = useState<{ qid: string; value: unknown; sent: string | null } | null>(null)
+  const draftsKey = `pubquiz-drafts-${code}`
+  const [drafts, setDrafts] = useState<Record<string, Draft>>(() => JSON.parse(store.getItem(draftsKey) ?? '{}'))
+  const [cur, setCur] = useState(0)
+  const prevUnlocked = useRef(0)
 
   // (re)join until the quizmaster has us
   useEffect(() => {
@@ -65,38 +67,58 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
     return () => clearInterval(iv)
   }, [transport, joined, team.id, team.name])
 
-  // load the stored draft when the question changes; until then use the default
-  useEffect(() => {
-    if (!q) return
-    const d = store.getItem(draftKey)
-    const parsed = d ? JSON.parse(d) : null
-    setDraft({ qid: q.id, value: parsed ? parsed.value : defaultValue(q), sent: parsed?.sent ?? null })
-  }, [q?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const fresh = q && draft?.qid === q.id ? draft : null
-  const value = fresh ? fresh.value : q ? defaultValue(q) : undefined
-  const sentValue = fresh?.sent ?? null
-
-  const save = (v: unknown, sent: string | null) => {
-    if (!q) return
-    setDraft({ qid: q.id, value: v, sent })
-    store.setItem(draftKey, JSON.stringify({ value: v, sent }))
-  }
-  const change = (v: unknown) => save(v, sentValue)
-  const submit = () => {
-    if (!q || !transport) return
-    transport.send('answer', { teamId: team.id, qid: q.id, value })
-    save(value, JSON.stringify(value))
-  }
-
-  const submittedHere = q && s?.submitted.includes(team.id)
-  const dirty = sentValue !== JSON.stringify(value)
+  const qs = s?.questions ?? []
   const open = s?.phase === 'question'
+  const stored = s?.answeredAt[team.id] ?? {}
+
+  // jump to a newly released question
+  useEffect(() => {
+    if (!s) return
+    if (s.phase === 'question' && qs.length > prevUnlocked.current) setCur(qs.length - 1)
+    if (s.phase === 'reveal') setCur(s.qIdx)
+    if (s.phase !== 'question') prevUnlocked.current = 0
+    else prevUnlocked.current = qs.length
+  }, [qs.length, s?.phase, s?.qIdx, s?.roundIdx]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // keep host in sync: resend every local answer the host has not stored yet
+  useEffect(() => {
+    if (!transport || !open || !joined) return
+    const pending = qs.filter(q => drafts[q.id] && (stored[q.id] ?? 0) < drafts[q.id].at)
+      .map(q => ({ qid: q.id, value: drafts[q.id].value, at: drafts[q.id].at }))
+    if (!pending.length) return
+    const t = setTimeout(() => transport.send('answer', { teamId: team.id, items: pending }), 400)
+    return () => clearTimeout(t)
+  }, [transport, open, joined, drafts, s?.sentAt]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setAnswer = (qid: string, value: unknown) => {
+    const next = { ...drafts, [qid]: { value, at: Date.now() } }
+    setDrafts(next)
+    store.setItem(draftsKey, JSON.stringify(next))
+  }
 
   if (!s) return <div className="page narrow team"><p>Verbinde mit Quiz {code}…</p></div>
   if (!joined) return <div className="page narrow team"><h2>{team.name}</h2><p>Melde Team an…</p><button className="link" onClick={onLeave}>Anderen Namen / Code verwenden</button></div>
 
   const myRank = s.ranking?.find(r => r.id === team.id)
+  const q: PublicQuestion | undefined = qs[Math.min(cur, qs.length - 1)]
+  const idx = q ? qs.indexOf(q) : 0
+  const value = q ? (drafts[q.id]?.value ?? defaultValue(q)) : undefined
+  const isSaved = (qid: string) => !!drafts[qid] && (stored[qid] ?? 0) >= drafts[qid].at
+  const answered = (qid: string) => !!drafts[qid] || !!stored[qid]
+  const done = s.done.includes(team.id)
+  const unanswered = qs.filter(x => !answered(x.id)).length
+
+  const finish = () => {
+    if (!transport) return
+    // untouched sliders / orderings count with their current position
+    const extra = qs.filter(x => !drafts[x.id] && (x.type === 'slider' || x.type === 'order'))
+    if (extra.length) {
+      const next = { ...drafts }
+      extra.forEach(x => { next[x.id] = { value: defaultValue(x), at: Date.now() } })
+      setDrafts(next); store.setItem(draftsKey, JSON.stringify(next))
+    }
+    transport.send('done', { teamId: team.id, done: true })
+  }
 
   return (
     <div className="page narrow team">
@@ -105,34 +127,52 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
       {s.phase === 'lobby' && <div className="wait"><h2>Ihr seid dabei! 🎉</h2><p>Gleich geht's los. Schaut auf den Beamer.</p></div>}
       {s.phase === 'roundIntro' && <div className="wait"><h2>Runde {s.roundIdx + 1}</h2><p>{s.roundTitle}</p></div>}
 
-      {q && (
-        <div className="t-question">
-          <div className="t-top">
-            <span>Frage {s.qIdx + 1}/{s.qCount} · {q.points} P.</span>
-            {open && <Timer deadline={deadline} />}
+      {(open || s.phase === 'reveal') && q && (
+        <>
+          <div className="q-tabs">
+            {qs.map((x, i) => (
+              <button key={x.id} className={(i === idx ? 'active ' : '') + (answered(x.id) ? 'answered' : '')} onClick={() => setCur(i)}>
+                {i + 1}{answered(x.id) ? ' ✓' : ''}
+              </button>
+            ))}
+            {open && qs.length < s.qCount && Array.from({ length: s.qCount - qs.length }, (_, i) => <button key={'l' + i} disabled className="locked">{qs.length + i + 1} 🔒</button>)}
           </div>
-          <h2>{q.prompt}</h2>
-          {q.media?.type === 'image' && <MediaView media={q.media} />}
-          {q.media && q.media.type !== 'image' && <p className="muted small">{q.media.type === 'audio' ? '🔊 Hört genau hin, der Ton läuft vorne.' : '🎬 Schaut auf den Beamer.'}</p>}
-          <AnswerInput q={q} value={value} onChange={change} disabled={!open} />
+          <div className="t-question">
+            <div className="t-top"><span>Frage {idx + 1}/{s.qCount} · {q.points} P.</span>
+              {open && drafts[q.id] && <span className={isSaved(q.id) ? 'saved' : 'muted'}>{isSaved(q.id) ? '✓ gespeichert' : 'speichert…'}</span>}</div>
+            <h2>{q.prompt}</h2>
+            {q.media?.type === 'image' && <MediaView media={q.media} />}
+            {q.media && q.media.type !== 'image' && <p className="muted small">{q.media.type === 'audio' ? '🔊 Der Ton läuft vorne.' : '🎬 Das Video läuft vorne am Beamer.'}</p>}
+            <AnswerInput q={q} value={value} onChange={v => setAnswer(q.id, v)} disabled={!open} />
+            {open && (q.type === 'slider' || q.type === 'order') && !drafts[q.id] && <p className="muted small center-text">Ohne Änderung zählt die aktuelle Position, sobald ihr abgebt.</p>}
+            {open && (
+              <div className="t-nav">
+                <button disabled={idx === 0} onClick={() => setCur(idx - 1)}>◀ Frage {idx}</button>
+                {idx < qs.length - 1 && <button onClick={() => setCur(idx + 1)}>Frage {idx + 2} ▶</button>}
+              </div>
+            )}
+            {s.phase === 'reveal' && (
+              <div className="t-reveal">
+                {idx === s.qIdx ? <>
+                  <div><b>Lösung:</b> <span className="pre">{s.solution}</span></div>
+                  {s.points ? <div className="t-points">{(s.points[team.id] ?? 0) > 0 ? `+${s.points[team.id]} Punkte 🎉` : '0 Punkte'}</div>
+                    : <div className="muted">Wird vom Quizmaster bewertet.</div>}
+                </> : <div className="muted">{idx < s.qIdx ? 'Die Lösung wurde schon gezeigt.' : 'Die Lösung kommt gleich am Beamer.'}</div>}
+              </div>
+            )}
+          </div>
           {open && (
-            <button className={'primary big submit' + (submittedHere && !dirty ? ' done' : '')} disabled={!isComplete(q, value) || (submittedHere && !dirty)} onClick={submit}>
-              {submittedHere && !dirty ? '✓ Abgegeben' : submittedHere ? 'Änderung abgeben' : 'Antwort abgeben'}
-            </button>
-          )}
-          {open && submittedHere && !dirty && <p className="muted small center-text">Ihr könnt bis zum Schließen noch ändern.</p>}
-          {s.phase === 'closed' && <p className="notice">{submittedHere ? '✓ Eure Antwort ist eingegangen.' : 'Antworten sind geschlossen. Ihr habt nichts abgegeben.'}</p>}
-          {s.phase === 'reveal' && (
-            <div className="t-reveal">
-              <div><b>Lösung:</b> <span className="pre">{s.solution}</span></div>
-              {s.points && <div className="t-points">{(s.points[team.id] ?? 0) > 0 ? `+${s.points[team.id]} Punkte 🎉` : '0 Punkte'}</div>}
-              {!s.points && <div className="muted">Wird am Rundenende vom Quizmaster bewertet.</div>}
+            <div className="t-finish">
+              {done
+                ? <p className="notice">✓ Ihr habt als fertig gemeldet. Bis der Quizmaster die Runde schließt, könnt ihr noch ändern.</p>
+                : <button className="primary big submit" onClick={finish}>Fertig – Runde abgeben{unanswered ? ` (${unanswered} offen)` : ''}</button>}
+              <p className="muted small center-text">Alle Antworten werden automatisch gespeichert.</p>
             </div>
           )}
-        </div>
+        </>
       )}
 
-      {s.phase === 'roundEnd' && <div className="wait"><h2>Runde {s.roundIdx + 1} beendet</h2><p>Der Quizmaster wertet aus…</p></div>}
+      {s.phase === 'roundEnd' && <div className="wait"><h2>Abgabe geschlossen</h2><p>Der Quizmaster wertet Runde {s.roundIdx + 1} aus…</p></div>}
       {(s.phase === 'ranking' || s.phase === 'final') && s.ranking && (
         <div className="wait">
           {myRank && <h2>{s.phase === 'final' ? 'Endergebnis' : 'Zwischenstand'}: Platz {myRank.place} mit {myRank.total} Punkten</h2>}

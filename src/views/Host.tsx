@@ -6,7 +6,7 @@ import { currentQuestion, formatAnswer, newCode, ranking, scoreFor, solutionText
 import { demoQuiz } from '../lib/demoQuiz'
 import { importFile, type ImportResult } from '../lib/importQuiz'
 import { playUrl } from '../lib/hooks'
-import { Timer } from '../components/Timer'
+import { HostClock } from '../components/Timer'
 import { RankingTable } from '../components/RankingTable'
 import { MediaView } from '../components/MediaView'
 import { typeLabel } from '../components/QuestionDisplay'
@@ -14,13 +14,17 @@ import { typeLabel } from '../components/QuestionDisplay'
 const KEY = 'pubquiz-host'
 
 function load(): HostState | null {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') } catch { return null }
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as HostState | null
+    if (!s || s.answeredAt === undefined) return null  // ignore states from older versions
+    return s
+  } catch { return null }
 }
 
 export function Host() {
   const [state, setState] = useState<HostState | null>(load)
   if (!state) return <Setup onStart={quiz => {
-    const s: HostState = { code: newCode(), quiz, phase: 'lobby', roundIdx: 0, qIdx: 0, teams: [], answers: {}, grades: {}, bonus: {} }
+    const s: HostState = { code: newCode(), quiz, phase: 'lobby', roundIdx: 0, qIdx: 0, unlocked: 0, teams: [], answers: {}, answeredAt: {}, done: {}, grades: {}, bonus: {} }
     localStorage.setItem(KEY, JSON.stringify(s)); setState(s)
   }} />
   return <HostRunning initial={state} onReset={() => { localStorage.removeItem(KEY); setState(null) }} />
@@ -96,49 +100,56 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
           if (t2) t2.name = clean; else d.teams.push({ id: teamId, name: clean })
         })
       }),
-      t.on('answer', ({ teamId, qid, value }: { teamId: string; qid: string; value: unknown }) => {
+      t.on('answer', ({ teamId, items }: { teamId: string; items: { qid: string; value: unknown; at: number }[] }) => {
         const cur = sRef.current
-        const q = currentQuestion(cur)
-        if (cur.phase !== 'question' || !q || q.id !== qid || !cur.teams.some(x => x.id === teamId)) return broadcast()
-        update(d => { (d.answers[qid] ??= {})[teamId] = value })
+        const round = cur.quiz.rounds[cur.roundIdx]
+        const open = new Set(round?.questions.slice(0, cur.unlocked).map(q => q.id))
+        if (cur.phase !== 'question' || !cur.teams.some(x => x.id === teamId)) return broadcast()
+        const fresh = items.filter(it => open.has(it.qid) && (cur.answeredAt[teamId]?.[it.qid] ?? 0) < it.at)
+        if (!fresh.length) return broadcast()
+        update(d => {
+          for (const it of fresh) {
+            (d.answers[it.qid] ??= {})[teamId] = it.value;
+            (d.answeredAt[teamId] ??= {})[it.qid] = it.at
+          }
+        })
+      }),
+      t.on('done', ({ teamId, done }: { teamId: string; done: boolean }) => {
+        if (sRef.current.phase !== 'question' || !!sRef.current.done[teamId] === done) return broadcast()
+        update(d => { d.done[teamId] = done })
       }),
     ]
     const hb = setInterval(broadcast, 3000)
     return () => { offs.forEach(o => o()); clearInterval(hb); t.close() }
   }, [initial.code, broadcast, update])
 
-  // close question automatically when the timer runs out
-  useEffect(() => {
-    if (s.phase !== 'question' || !s.deadline) return
-    const t = setTimeout(() => update(d => { if (d.phase === 'question') { d.phase = 'closed'; d.deadline = undefined } }), Math.max(0, s.deadline - Date.now()))
-    return () => clearTimeout(t)
-  }, [s.phase, s.deadline, update])
-
   useEffect(() => { QRCode.toDataURL(playUrl(s.code), { margin: 1, width: 240 }).then(setQr) }, [s.code])
 
   const round = s.quiz.rounds[s.roundIdx]
   const q = currentQuestion(s)
-  const lastQ = s.qIdx >= (round?.questions.length ?? 0) - 1
+  const nQ = round?.questions.length ?? 0
+  const lastQ = s.qIdx >= nQ - 1
   const lastRound = s.roundIdx >= s.quiz.rounds.length - 1
 
   const go = (fn: (d: HostState) => void) => update(d => {
     (d.history ??= []).push({ phase: d.phase, roundIdx: d.roundIdx, qIdx: d.qIdx })
-    d.deadline = undefined
     fn(d)
   })
-  const openQuestion = (d: HostState, idx: number) => {
-    d.qIdx = idx; d.phase = 'question'
-    const qq = d.quiz.rounds[d.roundIdx].questions[idx]
-    d.deadline = qq.timeLimit ? Date.now() + qq.timeLimit * 1000 : undefined
+  const show = (d: HostState, idx: number) => {
+    d.qIdx = idx
+    d.shownAt = Date.now()
+    if (d.phase === 'question' && idx + 1 > d.unlocked) { d.unlocked = idx + 1; d.done = {} }
   }
   const back = () => update(d => {
     const h = d.history?.pop(); if (!h) return
-    d.phase = h.phase; d.roundIdx = h.roundIdx; d.qIdx = h.qIdx; d.deadline = undefined
+    d.phase = h.phase; d.roundIdx = h.roundIdx; d.qIdx = h.qIdx
   })
   const media = (action: string) => tRef.current?.send('media', { action })
   const openBeamer = () => window.open(`${location.pathname}#/beamer?code=${s.code}${location.hash.includes('local') ? '&local' : ''}`, 'beamer', 'width=1280,height=720')
 
   const rank = useMemo(() => ranking(s, s.roundIdx), [s])
+  const answeredCount = (teamId: string) => round ? round.questions.filter(x => s.answers[x.id]?.[teamId] !== undefined).length : 0
+  const freeQs = round?.questions.filter(x => x.type === 'free') ?? []
 
   return (
     <div className="host">
@@ -155,8 +166,10 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
       <div className="host-status">
         {s.phase === 'lobby' && 'Warten auf Teams'}
         {s.phase !== 'lobby' && s.phase !== 'final' && <>Runde {s.roundIdx + 1}/{s.quiz.rounds.length}: {round.title}</>}
-        {['question', 'closed', 'reveal'].includes(s.phase) && <> · Frage {s.qIdx + 1}/{round.questions.length}</>}
+        {s.phase === 'question' && <> · Frage {s.qIdx + 1}/{nQ} am Beamer · {s.unlocked}/{nQ} freigeschaltet</>}
+        {s.phase === 'reveal' && <> · Auflösung {s.qIdx + 1}/{nQ}</>}
         {s.phase === 'final' && 'Siegerehrung'}
+        {s.phase === 'question' && <span className="clocks"><HostClock label="Frage" since={s.shownAt} guide={q?.timeLimit} /><HostClock label="Runde" since={s.roundStartedAt} /></span>}
       </div>
 
       {s.phase === 'lobby' && (
@@ -179,60 +192,69 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
       {s.phase === 'roundIntro' && (
         <section className="panel">
           <h2>Runde {s.roundIdx + 1}: {round.title}</h2>
-          <p>{round.questions.length} Fragen. Der Beamer zeigt gerade den Rundentitel.</p>
-          <button className="primary big" onClick={() => go(d => openQuestion(d, 0))}>Erste Frage zeigen ▶</button>
+          <p>{nQ} Fragen. Der Beamer zeigt gerade den Rundentitel.</p>
+          <div className="actions">
+            <button className="primary big" onClick={() => go(d => { d.phase = 'question'; d.unlocked = 0; d.done = {}; d.roundStartedAt = Date.now(); show(d, 0) })}>Frage 1 zeigen und freigeben ▶</button>
+          </div>
         </section>
       )}
 
-      {q && ['question', 'closed', 'reveal'].includes(s.phase) && (
+      {s.phase === 'question' && q && (
         <section className="panel">
-          <div className="q-head">
-            <span className="tag">{typeLabel(q.type)} · {q.points} P.</span>
-            {s.phase === 'question' && <Timer deadline={s.deadline} />}
-            {s.phase === 'closed' && <span className="tag warn">Antworten geschlossen</span>}
-            {s.phase === 'reveal' && <span className="tag ok">Lösung wird gezeigt</span>}
-          </div>
-          <h2>{q.prompt}</h2>
-          {q.media && (
-            <div className="media-ctl">
-              <MediaView media={q.media} />
-              {q.media.type !== 'image' && <div>
-                <p className="muted small">Steuert das Medium auf dem Beamer:</p>
-                <button onClick={() => media('play')}>▶ Abspielen</button>
-                <button onClick={() => media('pause')}>⏸ Pause</button>
-                <button onClick={() => media('restart')}>⏮ Von vorn</button>
-              </div>}
-            </div>
-          )}
-          <p className="solution"><b>Lösung:</b> <span className="pre">{solutionText(q)}</span></p>
-
+          <QuestionCard q={q} media={media} />
           <div className="actions">
-            {s.phase === 'question' && <button className="primary" onClick={() => go(d => { d.phase = 'closed' })}>Antworten schließen</button>}
-            {s.phase === 'closed' && <button onClick={() => go(d => { d.phase = 'question' })}>Wieder öffnen</button>}
-            {s.phase === 'closed' && <button className="primary" onClick={() => go(d => { d.phase = 'reveal' })}>Lösung zeigen</button>}
-            {s.phase !== 'question' && (lastQ
-              ? <button className="primary" onClick={() => go(d => { d.phase = 'roundEnd' })}>Runde beenden ▶</button>
-              : <button className="primary" onClick={() => go(d => openQuestion(d, d.qIdx + 1))}>Nächste Frage ▶</button>)}
+            <button disabled={s.qIdx === 0} onClick={() => go(d => show(d, d.qIdx - 1))}>◀ Frage {s.qIdx} nochmal zeigen</button>
+            {!lastQ && <button className="primary" onClick={() => go(d => show(d, d.qIdx + 1))}>Frage {s.qIdx + 2} zeigen und freigeben ▶</button>}
+            <button className={lastQ ? 'primary' : ''} onClick={() => {
+              const missing = s.unlocked < nQ ? `\n\nAchtung: ${nQ - s.unlocked} Fragen wurden noch nicht gezeigt.` : ''
+              if (confirm(`Abgabe für Runde ${s.roundIdx + 1} schließen? Danach können die Teams nichts mehr ändern.${missing}`)) go(d => { d.phase = 'roundEnd' })
+            }}>🔒 Abgabe schließen</button>
           </div>
-
-          <AnswersTable s={s} q={q} onGrade={(teamId, p) => update(d => { (d.grades[q.id] ??= {})[teamId] = p })} />
+          <h3>Fortschritt der Teams</h3>
+          <table className="answers">
+            <thead><tr><th>Team</th><th className="num">beantwortet</th><th>Status</th></tr></thead>
+            <tbody>
+              {s.teams.map(t => (
+                <tr key={t.id}><td>{t.name}</td><td className="num">{answeredCount(t.id)}/{s.unlocked}</td><td>{s.done[t.id] ? '✓ fertig' : <span className="muted">antwortet…</span>}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <details><summary>Antworten zu dieser Frage ansehen</summary>
+            <AnswersTable s={s} q={q} onGrade={(teamId, p) => update(d => { (d.grades[q.id] ??= {})[teamId] = p })} />
+          </details>
         </section>
       )}
 
       {s.phase === 'roundEnd' && (
         <section className="panel">
-          <h2>Runde {s.roundIdx + 1} auswerten</h2>
-          {round.questions.filter(x => x.type === 'free').length === 0
+          <h2>Runde {s.roundIdx + 1}: Abgabe geschlossen</h2>
+          {freeQs.length === 0
             ? <p>In dieser Runde gibt es keine Freitextfragen, alles ist automatisch gewertet.</p>
-            : <p>Prüfe die Freitext-Antworten. Grün markierte Antworten stimmen mit der Lösung überein. Ein Klick ändert die Punkte.</p>}
-          {round.questions.filter(x => x.type === 'free').map(fq => (
+            : <p>Bewerte die Freitext-Antworten. Grün markiert ist der Vorschlag (stimmt mit der Lösung überein). Ein Klick legt die Punkte fest.</p>}
+          {freeQs.map(fq => (
             <div key={fq.id} className="grade-block">
-              <h3>{fq.prompt}</h3>
+              <h3>{round.questions.indexOf(fq) + 1}. {fq.prompt}</h3>
               <p className="solution"><b>Lösung:</b> {solutionText(fq)}</p>
               <AnswersTable s={s} q={fq} onGrade={(teamId, p) => update(d => { (d.grades[fq.id] ??= {})[teamId] = p })} />
             </div>
           ))}
-          <button className="primary big" onClick={() => go(d => { d.phase = 'ranking' })}>Rangliste auf Beamer zeigen ▶</button>
+          <div className="actions">
+            <button className="primary big" onClick={() => go(d => { d.phase = 'reveal'; show(d, 0) })}>Auflösung am Beamer starten ▶</button>
+            <button onClick={() => go(d => { d.phase = 'ranking' })}>Auflösung überspringen, direkt zur Rangliste</button>
+          </div>
+        </section>
+      )}
+
+      {s.phase === 'reveal' && q && (
+        <section className="panel">
+          <QuestionCard q={q} media={media} />
+          <div className="actions">
+            <button disabled={s.qIdx === 0} onClick={() => go(d => show(d, d.qIdx - 1))}>◀ Vorherige</button>
+            {!lastQ
+              ? <button className="primary" onClick={() => go(d => show(d, d.qIdx + 1))}>Nächste Auflösung ▶</button>
+              : <button className="primary" onClick={() => go(d => { d.phase = 'ranking' })}>Rangliste zeigen ▶</button>}
+          </div>
+          <AnswersTable s={s} q={q} onGrade={(teamId, p) => update(d => { (d.grades[q.id] ??= {})[teamId] = p })} />
         </section>
       )}
 
@@ -243,10 +265,31 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
             onBonus={(id, dlt) => update(d => { d.bonus[id] = (d.bonus[id] ?? 0) + dlt })} />
           {s.phase === 'ranking' && (lastRound
             ? <button className="primary big" onClick={() => go(d => { d.phase = 'final' })}>Siegerehrung ▶</button>
-            : <button className="primary big" onClick={() => go(d => { d.phase = 'roundIntro'; d.roundIdx += 1; d.qIdx = 0 })}>Nächste Runde ▶</button>)}
+            : <button className="primary big" onClick={() => go(d => { d.phase = 'roundIntro'; d.roundIdx += 1; d.qIdx = 0; d.unlocked = 0 })}>Nächste Runde ▶</button>)}
         </section>
       )}
     </div>
+  )
+}
+
+function QuestionCard({ q, media }: { q: Question; media: (a: string) => void }) {
+  return (
+    <>
+      <div className="q-head"><span className="tag">{typeLabel(q.type)} · {q.points} P.</span></div>
+      <h2>{q.prompt}</h2>
+      {q.media && (
+        <div className="media-ctl">
+          <MediaView media={q.media} />
+          {q.media.type !== 'image' && <div>
+            <p className="muted small">Steuert das Medium auf dem Beamer:</p>
+            <button onClick={() => media('play')}>▶ Abspielen</button>
+            <button onClick={() => media('pause')}>⏸ Pause</button>
+            <button onClick={() => media('restart')}>⏮ Von vorn</button>
+          </div>}
+        </div>
+      )}
+      <p className="solution"><b>Lösung:</b> <span className="pre">{solutionText(q)}</span></p>
+    </>
   )
 }
 

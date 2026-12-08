@@ -19,7 +19,11 @@ export interface Question {
 export interface Round { title: string; questions: Question[] }
 export interface Quiz { title: string; rounds: Round[] }
 
-export type Phase = 'lobby' | 'roundIntro' | 'question' | 'closed' | 'reveal' | 'roundEnd' | 'ranking' | 'final'
+/**
+ * lobby → roundIntro → question (quizmaster shows questions one by one, teams answer freely)
+ * → roundEnd (answers locked, quizmaster grades) → reveal (solutions one by one) → ranking → … → final
+ */
+export type Phase = 'lobby' | 'roundIntro' | 'question' | 'roundEnd' | 'reveal' | 'ranking' | 'final'
 
 export interface Team { id: string; name: string }
 
@@ -30,9 +34,13 @@ export interface HostState {
   phase: Phase
   roundIdx: number
   qIdx: number
-  deadline?: number
+  unlocked: number          // questions of the current round visible on team devices
+  shownAt?: number          // when the current question was shown (quizmaster timer)
+  roundStartedAt?: number
   teams: Team[]
   answers: Record<string, Record<string, unknown>>  // qid -> teamId -> value
+  answeredAt: Record<string, Record<string, number>> // teamId -> qid -> client timestamp of stored answer
+  done: Record<string, boolean>                      // teamId -> finished current round
   grades: Record<string, Record<string, number>>    // qid -> teamId -> points (manual, free text)
   bonus: Record<string, number>                     // teamId -> extra points
   history?: { phase: Phase; roundIdx: number; qIdx: number }[]
@@ -60,14 +68,15 @@ export interface PublicState {
   roundIdx: number
   roundCount: number
   roundTitle: string
-  qIdx: number
+  qIdx: number               // question currently on the projector
   qCount: number
-  question?: PublicQuestion
-  solution?: string            // human readable, only in reveal
-  points?: Record<string, number>  // teamId -> points for current question, only in reveal
-  remainingMs?: number
+  question?: PublicQuestion  // projector question
+  questions?: PublicQuestion[] // unlocked questions of the round (team devices)
+  solution?: string          // reveal: solution of question qIdx
+  points?: Record<string, number>  // reveal: teamId -> points for question qIdx (not for free text)
   teams: Team[]
-  submitted: string[]
+  answeredAt: Record<string, Record<string, number>>
+  done: string[]
   ranking?: RankRow[]
   sentAt: number
 }

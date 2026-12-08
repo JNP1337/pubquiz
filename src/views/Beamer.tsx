@@ -3,12 +3,11 @@ import QRCode from 'qrcode'
 import { hashParams, playUrl } from '../lib/hooks'
 import { useRemote } from '../lib/useRemote'
 import { QuestionDisplay, typeLabel } from '../components/QuestionDisplay'
-import { Timer } from '../components/Timer'
 import { RankingTable } from '../components/RankingTable'
 
 export function Beamer() {
   const code = hashParams().get('code')?.toUpperCase() ?? null
-  const { state: s, deadline, transport } = useRemote(code)
+  const { state: s, transport } = useRemote(code)
   const [qr, setQr] = useState('')
   const [armed, setArmed] = useState(false)
   useEffect(() => { if (code) QRCode.toDataURL(playUrl(code), { margin: 1, width: 400 }).then(setQr) }, [code])
@@ -46,22 +45,25 @@ export function Beamer() {
         <div className="b-question">
           <div className="b-top">
             <span>Runde {s.roundIdx + 1} · Frage {s.qIdx + 1}/{s.qCount} · {typeLabel(s.question.type)} · {s.question.points} P.</span>
-            {s.phase === 'question' && <Timer deadline={deadline} />}
-            {s.phase === 'closed' && <span className="tag warn">Antworten geschlossen</span>}
+            {s.phase === 'reveal' && <span className="tag ok">Auflösung</span>}
           </div>
           <QuestionDisplay q={s.question} transport={transport ?? undefined} correctLetter={correctLetter} />
           {s.phase === 'reveal' && s.solution && (
             <div className="b-solution"><span>Lösung</span><div className="pre">{s.solution}</div></div>
           )}
           <div className="b-submitted">
-            {s.teams.map(t => <span key={t.id} className={'team-chip' + (s.submitted.includes(t.id) ? ' done' : '')}>{s.submitted.includes(t.id) ? '✓ ' : ''}{t.name}</span>)}
+            {s.phase === 'question' && s.teams.map(t => {
+              const done = s.done.includes(t.id)
+              const n = s.questions?.filter(q => s.answeredAt[t.id]?.[q.id]).length ?? 0
+              return <span key={t.id} className={'team-chip' + (done ? ' done' : '')}>{done ? '✓ ' : ''}{t.name}{!done && <small> {n}/{s.questions?.length ?? 0}</small>}</span>
+            })}
           </div>
         </div>
       )}
 
       {s.phase === 'roundEnd' && (
         <div className="center">
-          <div className="round-no">Runde {s.roundIdx + 1} beendet</div>
+          <div className="round-no">Runde {s.roundIdx + 1}: Abgabe geschlossen</div>
           <h1>Die Antworten werden ausgewertet…</h1>
         </div>
       )}
