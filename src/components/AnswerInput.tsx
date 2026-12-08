@@ -1,0 +1,87 @@
+import type { PublicQuestion } from '../lib/types'
+import { LETTERS } from '../lib/game'
+
+/** Input for one question on a team device. value is controlled. */
+export function AnswerInput({ q, value, onChange, disabled }: {
+  q: PublicQuestion; value: unknown; onChange: (v: unknown) => void; disabled?: boolean
+}) {
+  switch (q.type) {
+    case 'abcd':
+      return (
+        <div className="abcd-buttons">
+          {q.options?.map((o, i) => (
+            <button key={i} disabled={disabled} className={'abcd-btn c' + i + (value === LETTERS[i] ? ' selected' : '')}
+              onClick={() => onChange(LETTERS[i])}>
+              <b>{LETTERS[i]}</b> {o}
+            </button>
+          ))}
+        </div>
+      )
+    case 'free':
+      return (
+        <textarea className="free-input" disabled={disabled} rows={3} placeholder="Eure Antwort…"
+          value={(value as string) ?? ''} onChange={e => onChange(e.target.value)} />
+      )
+    case 'slider': {
+      const s = q.slider!
+      const v = value === undefined ? Math.round((s.min + s.max) / 2 / s.step) * s.step : Number(value)
+      return (
+        <div className="slider-input">
+          <div className="slider-value">{v}{s.unit ? ' ' + s.unit : ''}</div>
+          <input type="range" min={s.min} max={s.max} step={s.step} value={v} disabled={disabled}
+            onChange={e => onChange(Number(e.target.value))} />
+          <div className="slider-steps">
+            <button disabled={disabled || v <= s.min} onClick={() => onChange(Math.max(s.min, +(v - s.step).toFixed(6)))}>−</button>
+            <input type="number" min={s.min} max={s.max} step={s.step} value={v} disabled={disabled}
+              onChange={e => { const n = Number(e.target.value); if (!Number.isNaN(n)) onChange(Math.min(s.max, Math.max(s.min, n))) }} />
+            <button disabled={disabled || v >= s.max} onClick={() => onChange(Math.min(s.max, +(v + s.step).toFixed(6)))}>+</button>
+          </div>
+          <div className="slider-minmax"><span>{s.min}</span><span>{s.max}</span></div>
+        </div>
+      )
+    }
+    case 'order': {
+      const items = (value as string[] | undefined) ?? q.options ?? []
+      const move = (i: number, d: number) => {
+        const a = [...items]; [a[i], a[i + d]] = [a[i + d], a[i]]; onChange(a)
+      }
+      return (
+        <ol className="order-list">
+          {items.map((it, i) => (
+            <li key={it}>
+              <span className="order-no">{i + 1}</span>
+              <span className="order-text">{it}</span>
+              <button disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label="nach oben">▲</button>
+              <button disabled={disabled || i === items.length - 1} onClick={() => move(i, 1)} aria-label="nach unten">▼</button>
+            </li>
+          ))}
+        </ol>
+      )
+    }
+    case 'match': {
+      const sel = (value as string[] | undefined) ?? (q.left ?? []).map(() => '')
+      return (
+        <div className="match-input">
+          {q.left?.map((l, i) => (
+            <label key={l}>
+              <span>{l}</span>
+              <select disabled={disabled} value={sel[i] ?? ''}
+                onChange={e => { const a = [...sel]; a[i] = e.target.value; onChange(a) }}>
+                <option value="">– wählen –</option>
+                {q.right?.map(r => (
+                  <option key={r} value={r}>{r}{sel.includes(r) && sel[i] !== r ? ' (vergeben)' : ''}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      )
+    }
+  }
+}
+
+export function isComplete(q: PublicQuestion, v: unknown) {
+  if (q.type === 'free') return typeof v === 'string' && v.trim().length > 0
+  if (q.type === 'match') return Array.isArray(v) && v.every(Boolean)
+  return true
+}

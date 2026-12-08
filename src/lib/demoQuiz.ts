@@ -1,0 +1,32 @@
+import type { Quiz } from './types'
+
+const base = import.meta.env.BASE_URL + 'media/'
+
+export const demoQuiz: Quiz = {
+  title: 'Demo-Pubquiz',
+  rounds: [
+    {
+      title: 'Aufwärmen',
+      questions: [
+        { id: 'd1', type: 'abcd', prompt: 'Wie viele Beine hat eine Spinne?', options: ['6', '8', '10', '12'], correct: 'B', points: 1, timeLimit: 30 },
+        { id: 'd2', type: 'free', prompt: 'Wie heißt die Hauptstadt von Australien?', correct: 'Canberra', points: 2 },
+        { id: 'd3', type: 'slider', prompt: 'In welchem Jahr fiel die Berliner Mauer?', points: 2, timeLimit: 45, slider: { min: 1950, max: 2020, step: 1, correct: 1989, tolerance: 2 } },
+      ],
+    },
+    {
+      title: 'Bild, Ton & Film',
+      questions: [
+        { id: 'd4', type: 'abcd', prompt: 'Welche Farbe hat die Sonne auf diesem Bild?', media: { type: 'image', src: base + 'skyline.svg' }, options: ['Rot', 'Blau', 'Gelb', 'Grün'], correct: 'C', points: 1 },
+        { id: 'd5', type: 'free', prompt: 'Wie viele verschiedene Töne hörst du?', media: { type: 'audio', src: base + 'ton.mp3' }, correct: '2; zwei', points: 1 },
+        { id: 'd6', type: 'slider', prompt: 'Wie viele Sekunden dauert dieses Video?', media: { type: 'video', src: base + 'clip.mp4' }, points: 1, slider: { min: 0, max: 20, step: 1, unit: 's', correct: 5, tolerance: 0 } },
+      ],
+    },
+    {
+      title: 'Für Profis',
+      questions: [
+        { id: 'd7', type: 'order', prompt: 'Sortiere die Planeten nach Entfernung zur Sonne (nächster zuerst).', options: ['Merkur', 'Venus', 'Erde', 'Mars', 'Jupiter'], points: 3 },
+        { id: 'd8', type: 'match', prompt: 'Ordne jedem Land seine Hauptstadt zu.', pairs: [['Frankreich', 'Paris'], ['Spanien', 'Madrid'], ['Italien', 'Rom'], ['Portugal', 'Lissabon']], points: 4 },
+      ],
+    },
+  ],
+}
