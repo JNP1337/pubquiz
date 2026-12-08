@@ -20,4 +20,10 @@ npm run dev
 
 Ohne Supabase-Daten läuft die App im Offline-Modus: Steuerung, Beamer und Teams funktionieren dann nur in Tabs desselben Browsers (zum Ausprobieren).
 
-Mediendateien, auf die der Fragenkatalog per Dateiname verweist, liegen in `public/media/`.
+## Medien
+
+Bilder, Songs und Videos liegen **nicht** im Repo, sondern privat im Supabase-Storage-Bucket `quiz-media`. Der Quizmaster meldet sich in der Steuerung an (`#/host`, Bereich »Medien«) und lädt die Dateien dort hoch, mit genau dem Dateinamen aus der Excel-Spalte »Mediendatei«. Während des Quiz erzeugt die Steuerung signierte Links (24 h gültig, alle 6 h erneuert) und schickt sie an Beamer und Teams, jeweils erst wenn die Frage freigegeben ist.
+
+Einrichtung (einmalig): `supabase/media.sql` im SQL Editor ausführen, unter Authentication die Registrierung neuer Nutzer abschalten und einen Quizmaster-Nutzer (E-Mail + Passwort) anlegen.
+
+In `public/media/` liegen nur die selbst erstellten Dateien des Demo-Quiz.

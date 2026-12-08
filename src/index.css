@@ -156,3 +156,8 @@ details { margin-top: 1rem; } summary { cursor: pointer; color: var(--muted); }
 .t-finish { margin-top: 1.5rem; border-top: 1px solid #333849; padding-top: 1rem; }
 .saved { color: var(--ok); }
 .team-chip small { opacity: .7; }
+.media-login .row { display: flex; gap: .5rem; flex-wrap: wrap; }
+.media-login input { flex: 1 1 12rem; }
+.media-manager details { margin-top: .6rem; }
+.lobby-media { margin-top: 1.2rem; }
+.host-warn { background: var(--panel); padding: .6rem 1rem; border-radius: 10px; margin: .5rem 0; }
