@@ -9,7 +9,7 @@ const TYPE_LABEL: Record<string, string> = {
 export const typeLabel = (t: string) => TYPE_LABEL[t] ?? t
 
 /** Big projector rendering of a question. */
-export function QuestionDisplay({ q, transport, correctLetter, solutionMedia }: { q: PublicQuestion; transport?: Transport; correctLetter?: string; solutionMedia?: Media }) {
+export function QuestionDisplay({ q, transport, correctLetters, solutionMedia }: { q: PublicQuestion; transport?: Transport; correctLetters?: string[]; solutionMedia?: Media }) {
   // play/pause from the quizmaster goes to the solution clip once it is shown, otherwise to the question media
   const solCtl = !!solutionMedia && solutionMedia.type !== 'image'
   return (
@@ -21,10 +21,13 @@ export function QuestionDisplay({ q, transport, correctLetter, solutionMedia }: 
           <figure className="sol"><MediaView media={solutionMedia} transport={solCtl ? transport : undefined} big /><figcaption>Lösung</figcaption></figure>
         </div>
       ) : q.media && <MediaView media={q.media} transport={transport} big />}
+      {(q.multi || (q.answerCount ?? 1) > 1) && (
+        <div className="multi-hint">{q.multi ? 'Mehrere Antworten können richtig sein' : `Nennt ${q.answerCount} Antworten`}</div>
+      )}
       {q.type === 'abcd' && (
         <div className="abcd-grid">
           {q.options?.map((o, i) => (
-            <div key={i} className={'abcd-tile c' + i + (correctLetter && correctLetter !== LETTERS[i] ? ' dim' : '')}>
+            <div key={i} className={'abcd-tile c' + i + (correctLetters && !correctLetters.includes(LETTERS[i]) ? ' dim' : '')}>
               <b>{LETTERS[i]}</b> {o}
             </div>
           ))}

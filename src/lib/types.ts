@@ -13,7 +13,8 @@ export interface Question {
   timeLimit?: number
   options?: string[]          // abcd: 4 answers; order: items in correct order
   pairs?: [string, string][]  // match: correct pairs
-  correct?: string            // abcd: 'A'..'D'; free: accepted answers separated by ';'
+  correct?: string            // abcd: 'A'..'D' or several letters ('AC') = several correct; free: accepted answers separated by ';'
+  answerCount?: number        // free: number of answers asked (>1: ';' separates distinct answers, '/' alternative spellings)
   slider?: { min: number; max: number; step: number; unit?: string; correct: number; tolerance: number }
 }
 
@@ -56,6 +57,8 @@ export interface PublicQuestion {
   media?: Media
   points: number
   options?: string[]   // abcd answers / shuffled order items
+  multi?: boolean      // abcd: several answers can be selected (several are correct)
+  answerCount?: number // free: number of answer fields
   left?: string[]      // match
   right?: string[]     // match, shuffled
   slider?: { min: number; max: number; step: number; unit?: string }
@@ -76,6 +79,7 @@ export interface PublicState {
   questions?: PublicQuestion[] // unlocked questions of the round (team devices)
   solution?: string          // reveal: solution of question qIdx, only once the quizmaster shows it
   solutionMedia?: Media      // reveal: extra media for the solution
+  correctLetters?: string[]  // reveal: correct letters of an ABCD question
   points?: Record<string, number>  // reveal: teamId -> points for question qIdx (not for free text)
   teams: Team[]
   answeredAt: Record<string, Record<string, number>>

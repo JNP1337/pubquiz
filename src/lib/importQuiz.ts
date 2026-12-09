@@ -39,7 +39,7 @@ export function rowsToQuiz(rows: Cell[][], title: string, mediaBase: string): Im
     round: col('Runde'), roundName: col('Rundenname'), type: col('Fragetyp'), prompt: col('Frage'),
     mtype: col('Medientyp'), mfile: col('Mediendatei'), smfile: col('Lösungsmedium') >= 0 ? col('Lösungsmedium') : col('Lösungsbild'), opt: [1, 2, 3, 4, 5, 6].map(i => col('Option ' + i)),
     sol: col('Lösung'), pts: col('Punkte'), time: col('Zeit'), min: col('Min'), max: col('Max'),
-    step: col('Schritt'), unit: col('Einheit'), tol: col('Toleranz'),
+    step: col('Schritt'), count: col('Anzahl'), unit: col('Einheit'), tol: col('Toleranz'),
   }
   if (C.type < 0 || C.prompt < 0) return { quiz: { title, rounds: [] }, errors: ['Spalten »Fragetyp« und »Frage« nicht gefunden. Bitte die Vorlage verwenden.'], skippedExamples }
 
@@ -66,12 +66,24 @@ export function rowsToQuiz(rows: Cell[][], title: string, mediaBase: string): Im
       case 'abcd':
         if (opts.length < 2) return err('ABCD braucht mindestens 2 Optionen')
         q.options = opts.slice(0, 4)
-        q.correct = sol.toUpperCase().slice(0, 1)
-        if (!['A', 'B', 'C', 'D'].slice(0, q.options.length).includes(q.correct)) return err(`Lösung muss A bis ${'ABCD'[q.options.length - 1]} sein`)
+      {
+        const allowed = 'ABCD'.slice(0, q.options.length)
+        const letters = [...new Set(sol.toUpperCase().replace(/[^A-Z]/g, ''))].sort()
+        if (!letters.length || letters.some(l => !allowed.includes(l))) return err(`Lösung muss A bis ${allowed.at(-1)} sein (mehrere richtige z. B. »A, C«)`)
+        q.correct = letters.join('')
         break
-      case 'free':
+      }
+      case 'free': {
         q.correct = sol
+        const n = Math.round(num(r[C.count]) ?? 1)
+        if (n > 1) {
+          if (n > 10) return err('Anzahl Antworten höchstens 10')
+          q.answerCount = n
+          const distinct = sol.split(';').map(s => s.trim()).filter(Boolean).length
+          if (distinct && distinct < n) return err(`${n} Antworten gefragt, aber nur ${distinct} richtige in der Lösung (mit ; trennen)`)
+        }
         break
+      }
       case 'slider': {
         const min = num(r[C.min]) ?? 0, max = num(r[C.max]) ?? 100, step = num(r[C.step]) ?? 1, correct = num(sol)
         if (correct === undefined || Number.isNaN(correct)) return err('Schieberegler braucht eine Zahl als Lösung')

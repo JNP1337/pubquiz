@@ -24,6 +24,8 @@ export const demoQuiz: Quiz = {
     {
       title: 'Für Profis',
       questions: [
+        { id: 'd9', type: 'abcd', prompt: 'Welche dieser Tiere sind Säugetiere?', options: ['Wal', 'Hai', 'Fledermaus', 'Pinguin'], correct: 'AC', points: 2 },
+        { id: 'd10', type: 'free', prompt: 'Nennt drei der vier Jahreszeiten.', answerCount: 3, correct: 'Frühling/Frühjahr; Sommer; Herbst; Winter', points: 3 },
         { id: 'd7', type: 'order', prompt: 'Sortiere die Planeten nach Entfernung zur Sonne (nächster zuerst).', options: ['Merkur', 'Venus', 'Erde', 'Mars', 'Jupiter'], points: 3 },
         { id: 'd8', type: 'match', prompt: 'Ordne jedem Land seine Hauptstadt zu.', pairs: [['Frankreich', 'Paris'], ['Spanien', 'Madrid'], ['Italien', 'Rom'], ['Portugal', 'Lissabon']], points: 4 },
       ],

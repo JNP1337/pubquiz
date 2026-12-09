@@ -173,3 +173,7 @@ details { margin-top: 1rem; } summary { cursor: pointer; color: var(--muted); }
 .t-reveal .media { margin-top: .6rem; }
 .reveal-state { background: var(--panel2); padding: .6em .9em; border-radius: 10px; }
 .reveal-state.on { background: #233a2d; }
+.multi-hint { color: var(--accent); font-weight: 600; }
+.qdisplay .multi-hint { font-size: 1.1em; }
+.free-multi { display: flex; flex-direction: column; gap: .5rem; }
+.free-multi .multi-hint { margin: 0; }

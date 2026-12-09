@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import type { HostState, Question, Quiz } from '../lib/types'
 import { connect, type Transport } from '../lib/transport'
-import { currentQuestion, formatAnswer, newCode, ranking, scoreFor, solutionText, suggestFree, toPublic } from '../lib/game'
+import { currentQuestion, formatAnswer, gradeSteps, newCode, ranking, scoreFor, solutionText, suggestFree, toPublic } from '../lib/game'
 import { demoQuiz } from '../lib/demoQuiz'
 import { importFile, type ImportResult } from '../lib/importQuiz'
 import { playUrl } from '../lib/hooks'
@@ -262,7 +262,7 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
           {freeQs.map(fq => (
             <div key={fq.id} className="grade-block">
               <h3>{round.questions.indexOf(fq) + 1}. {fq.prompt}</h3>
-              <p className="solution"><b>Lösung:</b> {solutionText(fq)}</p>
+              <p className="solution"><b>Lösung:</b> <span className="pre">{solutionText(fq)}</span></p>
               <AnswersTable s={s} q={fq} onGrade={(teamId, p) => update(d => { (d.grades[fq.id] ??= {})[teamId] = p })} />
             </div>
           ))}
@@ -353,10 +353,10 @@ function AnswersTable({ s, q, onGrade }: { s: HostState; q: Question; onGrade: (
               <td className="num">
                 {q.type === 'free' && v !== undefined ? (
                   <span className="grade">
-                    {[0, q.points / 2, q.points].map(p => (
+                    {gradeSteps(q).map(p => (
                       <button key={p} className={pts === p ? (manual === undefined ? 'sel suggested' : 'sel') : ''}
                         title={manual === undefined && suggestFree(q, v) === p ? 'Vorschlag' : ''}
-                        onClick={() => onGrade(t.id, p)}>{p === 0 ? '✗ 0' : p === q.points ? `✓ ${p}` : `½ ${p}`}</button>
+                        onClick={() => onGrade(t.id, p)}>{p === 0 ? '✗ 0' : p === q.points ? `✓ ${p}` : (q.answerCount ?? 1) > 1 ? String(p) : `½ ${p}`}</button>
                     ))}
                   </span>
                 ) : pts}

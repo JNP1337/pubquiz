@@ -6,18 +6,40 @@ export function AnswerInput({ q, value, onChange, disabled }: {
   q: PublicQuestion; value: unknown; onChange: (v: unknown) => void; disabled?: boolean
 }) {
   switch (q.type) {
-    case 'abcd':
+    case 'abcd': {
+      const picked = typeof value === 'string' ? value : ''
+      const toggle = (l: string) => {
+        const next = picked.includes(l) ? picked.replace(l, '') : [...picked + l].sort().join('')
+        onChange(next || undefined)
+      }
       return (
-        <div className="abcd-buttons">
-          {q.options?.map((o, i) => (
-            <button key={i} disabled={disabled} className={'abcd-btn c' + i + (value === LETTERS[i] ? ' selected' : '')}
-              onClick={() => onChange(LETTERS[i])}>
-              <b>{LETTERS[i]}</b> {o}
-            </button>
-          ))}
-        </div>
+        <>
+          {q.multi && <p className="multi-hint small">Mehrere Antworten können richtig sein. Tippt alle an, die ihr für richtig haltet. Falsch angetippte kosten Punkte.</p>}
+          <div className="abcd-buttons">
+            {q.options?.map((o, i) => (
+              <button key={i} disabled={disabled} className={'abcd-btn c' + i + ((q.multi ? picked.includes(LETTERS[i]) : value === LETTERS[i]) ? ' selected' : '')}
+                onClick={() => q.multi ? toggle(LETTERS[i]) : onChange(LETTERS[i])}>
+                <b>{q.multi ? (picked.includes(LETTERS[i]) ? '☑' : '☐') + ' ' : ''}{LETTERS[i]}</b> {o}
+              </button>
+            ))}
+          </div>
+        </>
       )
+    }
     case 'free':
+      if ((q.answerCount ?? 1) > 1) {
+        const n = q.answerCount!
+        const vals = Array.isArray(value) ? (value as string[]) : []
+        return (
+          <div className="free-multi">
+            <p className="multi-hint small">Nennt {n} Antworten.</p>
+            {Array.from({ length: n }, (_, i) => (
+              <input key={i} className="free-input" disabled={disabled} placeholder={`Antwort ${i + 1}`} value={vals[i] ?? ''}
+                onChange={e => { const a = Array.from({ length: n }, (_, j) => vals[j] ?? ''); a[i] = e.target.value; onChange(a) }} />
+            ))}
+          </div>
+        )
+      }
       return (
         <textarea className="free-input" disabled={disabled} rows={3} placeholder="Eure Antwort…"
           value={(value as string) ?? ''} onChange={e => onChange(e.target.value)} />
@@ -81,7 +103,7 @@ export function AnswerInput({ q, value, onChange, disabled }: {
 }
 
 export function isComplete(q: PublicQuestion, v: unknown) {
-  if (q.type === 'free') return typeof v === 'string' && v.trim().length > 0
+  if (q.type === 'free') return Array.isArray(v) ? v.some(x => typeof x === 'string' && x.trim()) : typeof v === 'string' && v.trim().length > 0
   if (q.type === 'match') return Array.isArray(v) && v.every(Boolean)
   return true
 }
