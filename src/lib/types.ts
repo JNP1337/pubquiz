@@ -8,6 +8,7 @@ export interface Question {
   type: QType
   prompt: string
   media?: Media
+  solutionMedia?: Media       // shown together with the solution (e.g. the full picture)
   points: number
   timeLimit?: number
   options?: string[]          // abcd: 4 answers; order: items in correct order
@@ -34,6 +35,7 @@ export interface HostState {
   phase: Phase
   roundIdx: number
   qIdx: number
+  revealed?: Record<string, boolean>  // qid -> solution already shown on the projector
   unlocked: number          // questions of the current round visible on team devices
   shownAt?: number          // when the current question was shown (quizmaster timer)
   roundStartedAt?: number
@@ -72,7 +74,8 @@ export interface PublicState {
   qCount: number
   question?: PublicQuestion  // projector question
   questions?: PublicQuestion[] // unlocked questions of the round (team devices)
-  solution?: string          // reveal: solution of question qIdx
+  solution?: string          // reveal: solution of question qIdx, only once the quizmaster shows it
+  solutionMedia?: Media      // reveal: extra media for the solution
   points?: Record<string, number>  // reveal: teamId -> points for question qIdx (not for free text)
   teams: Team[]
   answeredAt: Record<string, Record<string, number>>

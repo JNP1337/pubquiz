@@ -140,7 +140,7 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
       .catch(e => setMediaErr('Medien konnten nicht geladen werden: ' + (e as Error).message))
   }, [mediaNames, broadcast])
   useEffect(() => { sign(); const iv = setInterval(sign, 6 * 3600_000); return () => clearInterval(iv) }, [sign])
-  const missingMedia = mediaNames.filter(n => !signed[n] && !['skyline.svg', 'ton.mp3', 'clip.mp4'].includes(n))
+  const missingMedia = mediaNames.filter(n => !signed[n] && !['skyline.svg', 'skyline-loesung.svg', 'ton.mp3', 'clip.mp4'].includes(n))
 
   useEffect(() => { QRCode.toDataURL(playUrl(s.code), { margin: 1, width: 240 }).then(setQr) }, [s.code])
 
@@ -149,6 +149,7 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
   const nQ = round?.questions.length ?? 0
   const lastQ = s.qIdx >= nQ - 1
   const lastRound = s.roundIdx >= s.quiz.rounds.length - 1
+  const isRevealed = !!(q && s.revealed?.[q.id])
 
   const go = (fn: (d: HostState) => void) => update(d => {
     (d.history ??= []).push({ phase: d.phase, roundIdx: d.roundIdx, qIdx: d.qIdx })
@@ -190,7 +191,7 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
         {s.phase === 'lobby' && 'Warten auf Teams'}
         {s.phase !== 'lobby' && s.phase !== 'final' && <>Runde {s.roundIdx + 1}/{s.quiz.rounds.length}: {round.title}</>}
         {s.phase === 'question' && <> · Frage {s.qIdx + 1}/{nQ} am Beamer · {s.unlocked}/{nQ} freigeschaltet</>}
-        {s.phase === 'reveal' && <> · Auflösung {s.qIdx + 1}/{nQ}</>}
+        {s.phase === 'reveal' && <> · Auflösung {s.qIdx + 1}/{nQ}{isRevealed ? ' · Lösung sichtbar' : ' · Lösung verborgen'}</>}
         {s.phase === 'final' && 'Siegerehrung'}
         {s.phase === 'question' && <span className="clocks"><HostClock label="Frage" since={s.shownAt} guide={q?.timeLimit} /><HostClock label="Runde" since={s.roundStartedAt} /></span>}
       </div>
@@ -274,12 +275,18 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
 
       {s.phase === 'reveal' && q && (
         <section className="panel">
+          <p className={'reveal-state' + (isRevealed ? ' on' : '')}>{isRevealed
+            ? '✓ Lösung ist am Beamer und auf den Handys zu sehen.'
+            : 'Der Beamer zeigt gerade nur die Frage. Lies sie vor, sammle Tipps aus dem Publikum und zeig dann die Lösung.'}</p>
           <QuestionCard q={q} media={media} signed={signed} />
           <div className="actions">
             <button disabled={s.qIdx === 0} onClick={() => go(d => show(d, d.qIdx - 1))}>◀ Vorherige</button>
+            {!isRevealed
+              ? <button className="primary big" onClick={() => update(d => { (d.revealed ??= {})[q.id] = true })}>💡 Lösung zeigen</button>
+              : <button onClick={() => update(d => { (d.revealed ??= {})[q.id] = false })}>Lösung wieder verbergen</button>}
             {!lastQ
-              ? <button className="primary" onClick={() => go(d => show(d, d.qIdx + 1))}>Nächste Auflösung ▶</button>
-              : <button className="primary" onClick={() => go(d => { d.phase = 'ranking' })}>Rangliste zeigen ▶</button>}
+              ? <button className={isRevealed ? 'primary' : ''} onClick={() => go(d => show(d, d.qIdx + 1))}>Nächste Frage ▶</button>
+              : <button className={isRevealed ? 'primary' : ''} onClick={() => go(d => { d.phase = 'ranking' })}>Rangliste zeigen ▶</button>}
           </div>
           <AnswersTable s={s} q={q} onGrade={(teamId, p) => update(d => { (d.grades[q.id] ??= {})[teamId] = p })} />
         </section>
@@ -300,6 +307,14 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
 }
 
 function QuestionCard({ q, media, signed }: { q: Question; media: (a: string) => void; signed: Signed }) {
+  const ctl = (
+    <div>
+      <p className="muted small">Steuert das Medium auf dem Beamer:</p>
+      <button onClick={() => media('play')}>▶ Abspielen</button>
+      <button onClick={() => media('pause')}>⏸ Pause</button>
+      <button onClick={() => media('restart')}>⏮ Von vorn</button>
+    </div>
+  )
   return (
     <>
       <div className="q-head"><span className="tag">{typeLabel(q.type)} · {q.points} P.</span></div>
@@ -307,15 +322,16 @@ function QuestionCard({ q, media, signed }: { q: Question; media: (a: string) =>
       {q.media && (
         <div className="media-ctl">
           <MediaView media={resolveMedia(q.media, signed)} />
-          {q.media.type !== 'image' && <div>
-            <p className="muted small">Steuert das Medium auf dem Beamer:</p>
-            <button onClick={() => media('play')}>▶ Abspielen</button>
-            <button onClick={() => media('pause')}>⏸ Pause</button>
-            <button onClick={() => media('restart')}>⏮ Von vorn</button>
-          </div>}
+          {q.media.type !== 'image' && ctl}
         </div>
       )}
       <p className="solution"><b>Lösung:</b> <span className="pre">{solutionText(q)}</span></p>
+      {q.solutionMedia && (
+        <div className="media-ctl">
+          <div><p className="muted small">Lösungsmedium (erscheint mit der Lösung):</p><MediaView media={resolveMedia(q.solutionMedia, signed)} /></div>
+          {q.solutionMedia.type !== 'image' && ctl}
+        </div>
+      )}
     </>
   )
 }

@@ -47,7 +47,7 @@ export function Beamer() {
             <span>Runde {s.roundIdx + 1} · Frage {s.qIdx + 1}/{s.qCount} · {typeLabel(s.question.type)} · {s.question.points} P.</span>
             {s.phase === 'reveal' && <span className="tag ok">Auflösung</span>}
           </div>
-          <QuestionDisplay q={s.question} transport={transport ?? undefined} correctLetter={correctLetter} />
+          <QuestionDisplay q={s.question} transport={transport ?? undefined} correctLetter={correctLetter} solutionMedia={s.solutionMedia} />
           {s.phase === 'reveal' && s.solution && (
             <div className="b-solution"><span>Lösung</span><div className="pre">{s.solution}</div></div>
           )}

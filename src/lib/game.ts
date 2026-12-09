@@ -137,8 +137,9 @@ export function toPublic(s: HostState, resolve?: MediaResolver): PublicState {
   if (['question', 'roundEnd', 'reveal'].includes(s.phase) && round) {
     p.questions = round.questions.slice(0, s.phase === 'question' ? s.unlocked : round.questions.length).map(x => publicQuestion(x, resolve))
   }
-  if (s.phase === 'reveal' && q) {
+  if (s.phase === 'reveal' && q && s.revealed?.[q.id]) {
     p.solution = solutionText(q)
+    if (q.solutionMedia) p.solutionMedia = resolve ? resolve(q.solutionMedia) : q.solutionMedia
     if (q.type !== 'free' || s.grades[q.id]) p.points = Object.fromEntries(s.teams.map(t => [t.id, scoreFor(s, q, t.id)]))
   }
   if (s.phase === 'ranking' || s.phase === 'final') p.ranking = ranking(s, s.roundIdx)

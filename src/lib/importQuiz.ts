@@ -1,4 +1,4 @@
-import type { MediaType, Question, QType, Quiz } from './types'
+import type { Media, MediaType, Question, QType, Quiz } from './types'
 
 type Cell = string | number | boolean | Date | null | undefined
 
@@ -21,6 +21,11 @@ export interface ImportResult { quiz: Quiz; errors: string[]; skippedExamples: n
 const str = (c: Cell) => (c === null || c === undefined ? '' : String(c).trim())
 const num = (c: Cell) => { const s = str(c).replace(',', '.'); return s === '' ? undefined : Number(s) }
 
+function toMedia(file: string, type: MediaType | undefined, mediaBase: string): Media {
+  const t = type ?? (/\.(mp3|wav|ogg|m4a)$/i.test(file) ? 'audio' : /\.(mp4|webm|mov)$/i.test(file) ? 'video' : 'image')
+  return { type: t, src: /^https?:\/\//.test(file) ? file : mediaBase + encodeURIComponent(file) }
+}
+
 /** Converts the rows of the sheet »Fragen« (first row = headers) into a quiz. */
 export function rowsToQuiz(rows: Cell[][], title: string, mediaBase: string): ImportResult {
   const errors: string[] = []
@@ -32,7 +37,7 @@ export function rowsToQuiz(rows: Cell[][], title: string, mediaBase: string): Im
   }
   const C = {
     round: col('Runde'), roundName: col('Rundenname'), type: col('Fragetyp'), prompt: col('Frage'),
-    mtype: col('Medientyp'), mfile: col('Mediendatei'), opt: [1, 2, 3, 4, 5, 6].map(i => col('Option ' + i)),
+    mtype: col('Medientyp'), mfile: col('Mediendatei'), smfile: col('Lösungsmedium') >= 0 ? col('Lösungsmedium') : col('Lösungsbild'), opt: [1, 2, 3, 4, 5, 6].map(i => col('Option ' + i)),
     sol: col('Lösung'), pts: col('Punkte'), time: col('Zeit'), min: col('Min'), max: col('Max'),
     step: col('Schritt'), unit: col('Einheit'), tol: col('Toleranz'),
   }
@@ -53,11 +58,9 @@ export function rowsToQuiz(rows: Cell[][], title: string, mediaBase: string): Im
     const q: Question = { id: `r${line}`, type, prompt, points: num(r[C.pts]) ?? 1 }
     const t = num(r[C.time]); if (t) q.timeLimit = t
     const mfile = C.mfile >= 0 ? str(r[C.mfile]) : ''
-    if (mfile) {
-      const mt = MEDIA[str(r[C.mtype]).toLowerCase()] ??
-        (/\.(mp3|wav|ogg|m4a)$/i.test(mfile) ? 'audio' : /\.(mp4|webm|mov)$/i.test(mfile) ? 'video' : 'image')
-      q.media = { type: mt, src: /^https?:\/\//.test(mfile) ? mfile : mediaBase + encodeURIComponent(mfile) }
-    }
+    if (mfile) q.media = toMedia(mfile, MEDIA[str(r[C.mtype]).toLowerCase()], mediaBase)
+    const smfile = C.smfile >= 0 ? str(r[C.smfile]) : ''
+    if (smfile) q.solutionMedia = toMedia(smfile, undefined, mediaBase)
     const sol = str(r[C.sol])
     switch (type) {
       case 'abcd':

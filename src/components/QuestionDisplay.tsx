@@ -1,4 +1,4 @@
-import type { PublicQuestion } from '../lib/types'
+import type { Media, PublicQuestion } from '../lib/types'
 import { LETTERS } from '../lib/game'
 import { MediaView } from './MediaView'
 import type { Transport } from '../lib/transport'
@@ -9,11 +9,18 @@ const TYPE_LABEL: Record<string, string> = {
 export const typeLabel = (t: string) => TYPE_LABEL[t] ?? t
 
 /** Big projector rendering of a question. */
-export function QuestionDisplay({ q, transport, correctLetter }: { q: PublicQuestion; transport?: Transport; correctLetter?: string }) {
+export function QuestionDisplay({ q, transport, correctLetter, solutionMedia }: { q: PublicQuestion; transport?: Transport; correctLetter?: string; solutionMedia?: Media }) {
+  // play/pause from the quizmaster goes to the solution clip once it is shown, otherwise to the question media
+  const solCtl = !!solutionMedia && solutionMedia.type !== 'image'
   return (
     <div className="qdisplay">
       <div className="qprompt">{q.prompt}</div>
-      {q.media && <MediaView media={q.media} transport={transport} big />}
+      {solutionMedia ? (
+        <div className={'media-pair' + (q.media ? '' : ' single')}>
+          {q.media && <figure><MediaView media={q.media} transport={solCtl ? undefined : transport} big /><figcaption>Frage</figcaption></figure>}
+          <figure className="sol"><MediaView media={solutionMedia} transport={solCtl ? transport : undefined} big /><figcaption>Lösung</figcaption></figure>
+        </div>
+      ) : q.media && <MediaView media={q.media} transport={transport} big />}
       {q.type === 'abcd' && (
         <div className="abcd-grid">
           {q.options?.map((o, i) => (
