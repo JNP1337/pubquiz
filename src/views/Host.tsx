@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import type { HostState, Question, Quiz } from '../lib/types'
 import { connect, type Transport } from '../lib/transport'
-import { currentQuestion, formatAnswer, gradeSteps, newCode, ranking, scoreFor, solutionText, suggestFree, toPublic } from '../lib/game'
+import { currentQuestion, formatAnswer, gradeSteps, newCode, newKey, ranking, scoreFor, solutionText, suggestFree, toMod, toPublic } from '../lib/game'
 import { demoQuiz } from '../lib/demoQuiz'
 import { importFile, type ImportResult } from '../lib/importQuiz'
-import { playUrl } from '../lib/hooks'
+import { modUrl, playUrl, useNow } from '../lib/hooks'
 import { HostClock } from '../components/Timer'
 import { RankingTable } from '../components/RankingTable'
 import { MediaView } from '../components/MediaView'
@@ -73,7 +73,13 @@ function Setup({ onStart }: { onStart: (q: Quiz) => void }) {
   )
 }
 
-function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => void }) {
+function HostRunning({ initial: init0, onReset }: { initial: HostState; onReset: () => void }) {
+  const [initial] = useState(() => {
+    if (init0.modKey) return init0
+    const x = { ...init0, modKey: newKey() }
+    localStorage.setItem(KEY, JSON.stringify(x))
+    return x
+  })
   const [s, setS] = useState<HostState>(initial)
   const sRef = useRef(s); sRef.current = s
   const tRef = useRef<Transport | null>(null)
@@ -84,6 +90,17 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
 
   const broadcast = useCallback(() => tRef.current?.send('state', pub(sRef.current)), [])
 
+  // Second channel for the correction helper; its name contains the secret key, so teams never see it.
+  const modRef = useRef<Transport | null>(null)
+  const modTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const [modSeen, setModSeen] = useState(0)
+  const sendMod = useCallback(() => {
+    clearTimeout(modTimer.current)
+    modTimer.current = undefined
+    modRef.current?.send('mod', toMod(sRef.current))
+  }, [])
+  const sendModSoon = useCallback(() => { modTimer.current ??= setTimeout(sendMod, 400) }, [sendMod])
+
   const update = useCallback((fn: (d: HostState) => void) => {
     const d = structuredClone(sRef.current)
     fn(d)
@@ -91,7 +108,8 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
     localStorage.setItem(KEY, JSON.stringify(d))
     setS(d)
     tRef.current?.send('state', pub(d))
-  }, [])
+    sendModSoon()
+  }, [sendModSoon])
 
   useEffect(() => {
     const t = connect(initial.code)
@@ -132,6 +150,33 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
     return () => { offs.forEach(o => o()); clearInterval(hb); t.close() }
   }, [initial.code, broadcast, update])
 
+  useEffect(() => {
+    if (!s.modKey) return
+    const t = connect(`${initial.code}-${s.modKey}`)
+    modRef.current = t
+    const offs = [
+      t.on('__connected', sendMod),
+      t.on('hello', () => { setModSeen(Date.now()); sendMod() }),
+      t.on('grade', ({ qid, teamId, points }: { qid: string; teamId: string; points: number | null }) => {
+        setModSeen(Date.now())
+        const q = sRef.current.quiz.rounds.flatMap(r => r.questions).find(x => x.id === qid)
+        if (!q || !sRef.current.teams.some(x => x.id === teamId)) return sendMod()
+        if (points !== null && !(typeof points === 'number' && points >= 0 && points <= q.points)) return sendMod()
+        update(d => {
+          if (points === null) delete d.grades[qid]?.[teamId]
+          else (d.grades[qid] ??= {})[teamId] = points
+        })
+      }),
+      t.on('bonus', ({ teamId, delta }: { teamId: string; delta: number }) => {
+        setModSeen(Date.now())
+        if (!sRef.current.teams.some(x => x.id === teamId) || ![-1, 1].includes(delta)) return sendMod()
+        update(d => { d.bonus[teamId] = (d.bonus[teamId] ?? 0) + delta })
+      }),
+    ]
+    const hb = setInterval(sendMod, 5000)
+    return () => { offs.forEach(o => o()); clearInterval(hb); t.close(); modRef.current = null }
+  }, [initial.code, s.modKey, sendMod, update])
+
   // Signed links to the private media; renewed regularly so they never expire during the quiz.
   const mediaNames = useMemo(() => quizMediaNames(s.quiz), [s.quiz])
   const [mediaErr, setMediaErr] = useState('')
@@ -167,6 +212,7 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
   const media = (action: string) => tRef.current?.send('media', { action })
   const openBeamer = () => window.open(`${location.pathname}#/beamer?code=${s.code}${location.hash.includes('local') ? '&local' : ''}`, 'beamer', 'width=1280,height=720')
 
+  const [showMod, setShowMod] = useState(false)
   const rank = useMemo(() => ranking(s, s.roundIdx), [s])
   const answeredCount = (teamId: string) => round ? round.questions.filter(x => s.answers[x.id]?.[teamId] !== undefined).length : 0
   const freeQs = round?.questions.filter(x => x.type === 'free') ?? []
@@ -178,10 +224,14 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
         <div className="head-actions">
           <span className="muted">{s.teams.length} Teams · {tRef.current?.kind === 'local' ? 'Offline-Modus (nur dieser Browser)' : 'online'}</span>
           <button onClick={openBeamer}>📽 Beamer-Fenster öffnen</button>
+          <button className={showMod ? 'sel' : ''} onClick={() => setShowMod(!showMod)}>👥 Korrektur-Zugang</button>
           <button onClick={back} disabled={!s.history?.length}>◀ Zurück</button>
           <button className="danger" onClick={() => { if (confirm('Quiz wirklich beenden? Alle Antworten und Punkte gehen verloren.')) onReset() }}>Quiz beenden</button>
         </div>
       </header>
+
+      {showMod && s.modKey && <ModAccess code={s.code} modKey={s.modKey} seen={modSeen}
+        onRenew={() => { if (confirm('Neuen Link erzeugen? Der bisherige Link funktioniert danach nicht mehr.')) update(d => { d.modKey = newKey() }) }} />}
 
       {(mediaErr || missingMedia.length > 0) && (
         <div className="error host-warn">⚠ {mediaErr || `${missingMedia.length} Mediendatei(en) nicht verfügbar: ${missingMedia.join(', ')}. In der Lobby anmelden bzw. hochladen.`}</div>
@@ -306,6 +356,30 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
   )
 }
 
+function ModAccess({ code, modKey, seen, onRenew }: { code: string; modKey: string; seen: number; onRenew: () => void }) {
+  const url = modUrl(code, modKey)
+  const [qr, setQr] = useState('')
+  const [copied, setCopied] = useState(false)
+  const now = useNow(2000)
+  useEffect(() => { QRCode.toDataURL(url, { margin: 1, width: 240 }).then(setQr) }, [url])
+  const live = seen && now - seen < 15000
+  return (
+    <section className="panel lobby">
+      {qr && <img src={qr} alt="QR-Code Korrektur" className="qr" />}
+      <div className="grow">
+        <h2>Korrektur-Zugang für einen zweiten Helfer</h2>
+        <p>Mit diesem Link sieht dein Helfer alle Antworten der Teams und die Lösungen und kann während der Runden Freitexte bewerten, Punkte korrigieren und Bonuspunkte vergeben. Gib ihn <b>nur deinem Helfer</b>, nicht den Teams.</p>
+        <p className="small"><code className="break">{url}</code></p>
+        <div className="actions">
+          <button onClick={() => navigator.clipboard.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) })}>{copied ? '✓ kopiert' : '📋 Link kopieren'}</button>
+          <button onClick={onRenew}>🔄 Neuen Link erzeugen</button>
+        </div>
+        <p className={live ? '' : 'muted'}>{live ? '🟢 Helfer ist verbunden' : '⚪ Kein Helfer verbunden'}</p>
+      </div>
+    </section>
+  )
+}
+
 function QuestionCard({ q, media, signed }: { q: Question; media: (a: string) => void; signed: Signed }) {
   const ctl = (
     <div>
@@ -359,7 +433,7 @@ function AnswersTable({ s, q, onGrade }: { s: HostState; q: Question; onGrade: (
                         onClick={() => onGrade(t.id, p)}>{p === 0 ? '✗ 0' : p === q.points ? `✓ ${p}` : (q.answerCount ?? 1) > 1 ? String(p) : `½ ${p}`}</button>
                     ))}
                   </span>
-                ) : pts}
+                ) : <>{manual !== undefined && <span className="muted small" title="von Hand korrigiert">✎ </span>}{pts}</>}
               </td>
             </tr>
           )

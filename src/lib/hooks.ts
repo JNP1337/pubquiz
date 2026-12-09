@@ -13,3 +13,7 @@ export function hashParams() {
 export function playUrl(code: string) {
   return `${location.origin}${location.pathname}#/play?code=${code}`
 }
+
+export function modUrl(code: string, key: string) {
+  return `${location.origin}${location.pathname}#/korrektur?code=${code}&key=${key}${location.hash.includes('local') ? '&local' : ''}`
+}
