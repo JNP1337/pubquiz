@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import type { HostState, Question, Quiz } from '../lib/types'
 import { connect, type Transport } from '../lib/transport'
-import { currentQuestion, formatAnswer, gradeSteps, newCode, newKey, ranking, scoreFor, solutionText, suggestFree, toMod, toPublic } from '../lib/game'
+import { currentQuestion, gradeSteps, newCode, newKey, ranking, scoreFor, solutionText, suggestFree, toMod, toPublic } from '../lib/game'
 import { demoQuiz } from '../lib/demoQuiz'
 import { importFile, type ImportResult } from '../lib/importQuiz'
 import { modUrl, playUrl, useNow } from '../lib/hooks'
 import { HostClock } from '../components/Timer'
+import { AnswerText } from '../components/AnswerText'
 import { RankingTable } from '../components/RankingTable'
 import { MediaView } from '../components/MediaView'
 import { typeLabel } from '../components/QuestionDisplay'
@@ -423,7 +424,7 @@ function AnswersTable({ s, q, onGrade }: { s: HostState; q: Question; onGrade: (
           return (
             <tr key={t.id} className={v === undefined ? 'missing' : ''}>
               <td>{t.name}</td>
-              <td>{v === undefined ? <i className="muted">keine Antwort</i> : formatAnswer(q, v)}</td>
+              <td><AnswerText q={q} v={v} /></td>
               <td className="num">
                 {q.type === 'free' && v !== undefined ? (
                   <span className="grade">
