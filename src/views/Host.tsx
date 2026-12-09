@@ -10,6 +10,8 @@ import { HostClock } from '../components/Timer'
 import { RankingTable } from '../components/RankingTable'
 import { MediaView } from '../components/MediaView'
 import { typeLabel } from '../components/QuestionDisplay'
+import { MediaManager } from '../components/MediaManager'
+import { quizMediaNames, resolveMedia, signAll, type Signed } from '../lib/media'
 
 const KEY = 'pubquiz-host'
 
@@ -39,7 +41,7 @@ function Setup({ onStart }: { onStart: (q: Quiz) => void }) {
   const onFile = async (f: File) => {
     setErr('')
     try {
-      const r = await importFile(f, import.meta.env.BASE_URL + 'media/')
+      const r = await importFile(f, '')
       setRes(r)
       if (r.quiz.rounds.length) localStorage.setItem('pubquiz-lastquiz', JSON.stringify(r.quiz))
     } catch (e) { setErr('Datei konnte nicht gelesen werden: ' + (e as Error).message) }
@@ -62,6 +64,10 @@ function Setup({ onStart }: { onStart: (q: Quiz) => void }) {
           <button className="primary big" disabled={!count} onClick={() => onStart(res.quiz)}>Mit {count} Fragen starten ▶</button>
         </div>
       )}
+      <section className="panel">
+        <h2>Medien</h2>
+        <MediaManager needed={res ? quizMediaNames(res.quiz) : []} />
+      </section>
       <p><button onClick={() => onStart(demoQuiz)}>Demo-Quiz starten</button> <span className="muted small">alle fünf Fragetypen in drei Runden, mit Bild, Ton und Video</span></p>
     </div>
   )
@@ -72,8 +78,11 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
   const sRef = useRef(s); sRef.current = s
   const tRef = useRef<Transport | null>(null)
   const [qr, setQr] = useState('')
+  const [signed, setSigned] = useState<Signed>({})
+  const signedRef = useRef(signed); signedRef.current = signed
+  const pub = (d: HostState) => toPublic(d, m => resolveMedia(m, signedRef.current))
 
-  const broadcast = useCallback(() => tRef.current?.send('state', toPublic(sRef.current)), [])
+  const broadcast = useCallback(() => tRef.current?.send('state', pub(sRef.current)), [])
 
   const update = useCallback((fn: (d: HostState) => void) => {
     const d = structuredClone(sRef.current)
@@ -81,7 +90,7 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
     sRef.current = d
     localStorage.setItem(KEY, JSON.stringify(d))
     setS(d)
-    tRef.current?.send('state', toPublic(d))
+    tRef.current?.send('state', pub(d))
   }, [])
 
   useEffect(() => {
@@ -123,6 +132,16 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
     return () => { offs.forEach(o => o()); clearInterval(hb); t.close() }
   }, [initial.code, broadcast, update])
 
+  // Signed links to the private media; renewed regularly so they never expire during the quiz.
+  const mediaNames = useMemo(() => quizMediaNames(s.quiz), [s.quiz])
+  const [mediaErr, setMediaErr] = useState('')
+  const sign = useCallback(() => {
+    signAll(mediaNames).then(x => { setSigned(x); signedRef.current = x; setMediaErr(''); broadcast() })
+      .catch(e => setMediaErr('Medien konnten nicht geladen werden: ' + (e as Error).message))
+  }, [mediaNames, broadcast])
+  useEffect(() => { sign(); const iv = setInterval(sign, 6 * 3600_000); return () => clearInterval(iv) }, [sign])
+  const missingMedia = mediaNames.filter(n => !signed[n] && !['skyline.svg', 'ton.mp3', 'clip.mp4'].includes(n))
+
   useEffect(() => { QRCode.toDataURL(playUrl(s.code), { margin: 1, width: 240 }).then(setQr) }, [s.code])
 
   const round = s.quiz.rounds[s.roundIdx]
@@ -163,6 +182,10 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
         </div>
       </header>
 
+      {(mediaErr || missingMedia.length > 0) && (
+        <div className="error host-warn">⚠ {mediaErr || `${missingMedia.length} Mediendatei(en) nicht verfügbar: ${missingMedia.join(', ')}. In der Lobby anmelden bzw. hochladen.`}</div>
+      )}
+
       <div className="host-status">
         {s.phase === 'lobby' && 'Warten auf Teams'}
         {s.phase !== 'lobby' && s.phase !== 'final' && <>Runde {s.roundIdx + 1}/{s.quiz.rounds.length}: {round.title}</>}
@@ -185,6 +208,10 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
               {s.teams.map(t => <li key={t.id}>{t.name} <button className="link" onClick={() => update(d => { d.teams = d.teams.filter(x => x.id !== t.id) })}>entfernen</button></li>)}
             </ul>
             <button className="primary big" disabled={!s.teams.length} onClick={() => go(d => { d.phase = 'roundIntro'; d.roundIdx = 0 })}>Quiz starten ▶</button>
+            <details className="lobby-media" open={missingMedia.length > 0}>
+              <summary>Medien</summary>
+              <MediaManager needed={mediaNames} onChange={sign} />
+            </details>
           </div>
         </section>
       )}
@@ -201,7 +228,7 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
 
       {s.phase === 'question' && q && (
         <section className="panel">
-          <QuestionCard q={q} media={media} />
+          <QuestionCard q={q} media={media} signed={signed} />
           <div className="actions">
             <button disabled={s.qIdx === 0} onClick={() => go(d => show(d, d.qIdx - 1))}>◀ Frage {s.qIdx} nochmal zeigen</button>
             {!lastQ && <button className="primary" onClick={() => go(d => show(d, d.qIdx + 1))}>Frage {s.qIdx + 2} zeigen und freigeben ▶</button>}
@@ -247,7 +274,7 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
 
       {s.phase === 'reveal' && q && (
         <section className="panel">
-          <QuestionCard q={q} media={media} />
+          <QuestionCard q={q} media={media} signed={signed} />
           <div className="actions">
             <button disabled={s.qIdx === 0} onClick={() => go(d => show(d, d.qIdx - 1))}>◀ Vorherige</button>
             {!lastQ
@@ -272,14 +299,14 @@ function HostRunning({ initial, onReset }: { initial: HostState; onReset: () => 
   )
 }
 
-function QuestionCard({ q, media }: { q: Question; media: (a: string) => void }) {
+function QuestionCard({ q, media, signed }: { q: Question; media: (a: string) => void; signed: Signed }) {
   return (
     <>
       <div className="q-head"><span className="tag">{typeLabel(q.type)} · {q.points} P.</span></div>
       <h2>{q.prompt}</h2>
       {q.media && (
         <div className="media-ctl">
-          <MediaView media={q.media} />
+          <MediaView media={resolveMedia(q.media, signed)} />
           {q.media.type !== 'image' && <div>
             <p className="muted small">Steuert das Medium auf dem Beamer:</p>
             <button onClick={() => media('play')}>▶ Abspielen</button>

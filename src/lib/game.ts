@@ -1,4 +1,4 @@
-import type { HostState, PublicQuestion, PublicState, Question, RankRow } from './types'
+import type { HostState, Media, PublicQuestion, PublicState, Question, RankRow } from './types'
 
 export const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
@@ -26,8 +26,10 @@ export function shuffle<T>(arr: T[], seed: string): T[] {
   return a
 }
 
-export function publicQuestion(q: Question): PublicQuestion {
-  const p: PublicQuestion = { id: q.id, type: q.type, prompt: q.prompt, media: q.media, points: q.points }
+type MediaResolver = (m: Media) => Media
+
+export function publicQuestion(q: Question, resolve: MediaResolver = m => m): PublicQuestion {
+  const p: PublicQuestion = { id: q.id, type: q.type, prompt: q.prompt, media: q.media && resolve(q.media), points: q.points }
   if (q.type === 'abcd') p.options = q.options
   if (q.type === 'order') p.options = shuffle(q.options ?? [], q.id)
   if (q.type === 'match') {
@@ -114,7 +116,7 @@ export function currentQuestion(s: HostState): Question | undefined {
   return s.quiz.rounds[s.roundIdx]?.questions[s.qIdx]
 }
 
-export function toPublic(s: HostState): PublicState {
+export function toPublic(s: HostState, resolve?: MediaResolver): PublicState {
   const round = s.quiz.rounds[s.roundIdx]
   const q = currentQuestion(s)
   const p: PublicState = {
@@ -131,9 +133,9 @@ export function toPublic(s: HostState): PublicState {
     done: Object.keys(s.done).filter(k => s.done[k]),
     sentAt: Date.now(),
   }
-  if ((s.phase === 'question' || s.phase === 'reveal') && q) p.question = publicQuestion(q)
+  if ((s.phase === 'question' || s.phase === 'reveal') && q) p.question = publicQuestion(q, resolve)
   if (['question', 'roundEnd', 'reveal'].includes(s.phase) && round) {
-    p.questions = round.questions.slice(0, s.phase === 'question' ? s.unlocked : round.questions.length).map(publicQuestion)
+    p.questions = round.questions.slice(0, s.phase === 'question' ? s.unlocked : round.questions.length).map(x => publicQuestion(x, resolve))
   }
   if (s.phase === 'reveal' && q) {
     p.solution = solutionText(q)

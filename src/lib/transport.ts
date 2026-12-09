@@ -17,12 +17,18 @@ export const online = Boolean(URL && KEY)
 
 let client: ReturnType<typeof createClient> | undefined
 
-function supabaseTransport(code: string): Transport {
+/** Shared Supabase client (realtime + storage + quizmaster login). */
+export function supabase() {
   client ??= createClient(URL!, KEY!, { realtime: { params: { eventsPerSecond: 20 } } })
+  return client
+}
+
+function supabaseTransport(code: string): Transport {
+  supabase()
   const handlers = new Map<string, Set<Handler>>()
   const queue: [string, unknown][] = []
   let ready = false
-  const ch: RealtimeChannel = client.channel(`pubquiz-${code}`, { config: { broadcast: { self: false, ack: false } } })
+  const ch: RealtimeChannel = client!.channel(`pubquiz-${code}`, { config: { broadcast: { self: false, ack: false } } })
   ch.on('broadcast', { event: '*' }, ({ event, payload }) => handlers.get(event)?.forEach(h => h(payload)))
   ch.subscribe(status => {
     if (status === 'SUBSCRIBED') {
