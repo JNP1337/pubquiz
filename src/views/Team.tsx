@@ -153,11 +153,12 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
             )}
             {s.phase === 'reveal' && (
               <div className="t-reveal">
-                {idx === s.qIdx ? <>
+                {idx === s.qIdx && s.solution !== undefined ? <>
                   <div><b>Lösung:</b> <span className="pre">{s.solution}</span></div>
+                  {s.solutionMedia?.type === 'image' && <MediaView media={s.solutionMedia} />}
                   {s.points ? <div className="t-points">{(s.points[team.id] ?? 0) > 0 ? `+${s.points[team.id]} Punkte 🎉` : '0 Punkte'}</div>
                     : <div className="muted">Wird vom Quizmaster bewertet.</div>}
-                </> : <div className="muted">{idx < s.qIdx ? 'Die Lösung wurde schon gezeigt.' : 'Die Lösung kommt gleich am Beamer.'}</div>}
+                </> : <div className="muted">{idx < s.qIdx ? 'Die Lösung wurde schon gezeigt.' : idx === s.qIdx ? 'Gleich kommt die Lösung am Beamer…' : 'Die Lösung kommt gleich am Beamer.'}</div>}
               </div>
             )}
           </div>

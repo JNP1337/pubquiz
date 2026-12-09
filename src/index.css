@@ -161,3 +161,19 @@ details { margin-top: 1rem; } summary { cursor: pointer; color: var(--muted); }
 .media-manager details { margin-top: .6rem; }
 .lobby-media { margin-top: 1.2rem; }
 .host-warn { background: var(--panel); padding: .6rem 1rem; border-radius: 10px; margin: .5rem 0; }
+
+/* reveal: question media and solution media side by side */
+.media-pair { display: flex; gap: 2vw; justify-content: center; align-items: flex-start; }
+.media-pair figure { margin: 0; flex: 1 1 0; min-width: 0; text-align: center; }
+.media-pair.single figure { flex: 0 1 auto; }
+.media-pair .media.big { max-width: 100%; max-height: 36vh; }
+.media-pair figcaption { color: var(--muted); font-size: .7em; margin-top: .4em; text-transform: uppercase; letter-spacing: .05em; }
+.media-pair figure.sol { animation: pop .5s ease-out; }
+.media-pair figure.sol figcaption { color: var(--ok); }
+.t-reveal .media { margin-top: .6rem; }
+.reveal-state { background: var(--panel2); padding: .6em .9em; border-radius: 10px; }
+.reveal-state.on { background: #233a2d; }
+.multi-hint { color: var(--accent); font-weight: 600; }
+.qdisplay .multi-hint { font-size: 1.1em; }
+.free-multi { display: flex; flex-direction: column; gap: .5rem; }
+.free-multi .multi-hint { margin: 0; }

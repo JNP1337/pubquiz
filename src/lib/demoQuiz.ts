@@ -16,7 +16,7 @@ export const demoQuiz: Quiz = {
     {
       title: 'Bild, Ton & Film',
       questions: [
-        { id: 'd4', type: 'abcd', prompt: 'Welche Farbe hat die Sonne auf diesem Bild?', media: { type: 'image', src: base + 'skyline.svg' }, options: ['Rot', 'Blau', 'Gelb', 'Grün'], correct: 'C', points: 1 },
+        { id: 'd4', type: 'abcd', prompt: 'Welche Farbe hat die Sonne auf diesem Bild?', media: { type: 'image', src: base + 'skyline.svg' }, solutionMedia: { type: 'image', src: base + 'skyline-loesung.svg' }, options: ['Rot', 'Blau', 'Gelb', 'Grün'], correct: 'C', points: 1 },
         { id: 'd5', type: 'free', prompt: 'Wie viele verschiedene Töne hörst du?', media: { type: 'audio', src: base + 'ton.mp3' }, correct: '2; zwei', points: 1 },
         { id: 'd6', type: 'slider', prompt: 'Wie viele Sekunden dauert dieses Video?', media: { type: 'video', src: base + 'clip.mp4' }, points: 1, slider: { min: 0, max: 20, step: 1, unit: 's', correct: 5, tolerance: 0 } },
       ],
@@ -24,6 +24,8 @@ export const demoQuiz: Quiz = {
     {
       title: 'Für Profis',
       questions: [
+        { id: 'd9', type: 'abcd', prompt: 'Welche dieser Tiere sind Säugetiere?', options: ['Wal', 'Hai', 'Fledermaus', 'Pinguin'], correct: 'AC', points: 2 },
+        { id: 'd10', type: 'free', prompt: 'Nennt drei der vier Jahreszeiten.', answerCount: 3, correct: 'Frühling/Frühjahr; Sommer; Herbst; Winter', points: 3 },
         { id: 'd7', type: 'order', prompt: 'Sortiere die Planeten nach Entfernung zur Sonne (nächster zuerst).', options: ['Merkur', 'Venus', 'Erde', 'Mars', 'Jupiter'], points: 3 },
         { id: 'd8', type: 'match', prompt: 'Ordne jedem Land seine Hauptstadt zu.', pairs: [['Frankreich', 'Paris'], ['Spanien', 'Madrid'], ['Italien', 'Rom'], ['Portugal', 'Lissabon']], points: 4 },
       ],

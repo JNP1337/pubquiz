@@ -19,8 +19,10 @@ export function mediaName(src: string): string | null {
 export function quizMediaNames(quiz: Quiz): string[] {
   const names = new Set<string>()
   for (const r of quiz.rounds) for (const q of r.questions) {
-    const n = q.media && mediaName(q.media.src)
-    if (n) names.add(n)
+    for (const m of [q.media, q.solutionMedia]) {
+      const n = m && mediaName(m.src)
+      if (n) names.add(n)
+    }
   }
   return [...names]
 }

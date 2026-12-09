@@ -15,7 +15,7 @@ export function Beamer() {
   if (!code) return <div className="beamer center"><h1>Kein Raumcode angegeben</h1></div>
   if (!s) return <div className="beamer center"><h1>Verbinde mit Quiz {code}…</h1></div>
 
-  const correctLetter = s.phase === 'reveal' && s.question?.type === 'abcd' ? s.solution?.split(':')[0] : undefined
+  const correctLetters = s.phase === 'reveal' ? s.correctLetters : undefined
 
   return (
     <div className="beamer" onClick={() => setArmed(true)}>
@@ -47,7 +47,7 @@ export function Beamer() {
             <span>Runde {s.roundIdx + 1} · Frage {s.qIdx + 1}/{s.qCount} · {typeLabel(s.question.type)} · {s.question.points} P.</span>
             {s.phase === 'reveal' && <span className="tag ok">Auflösung</span>}
           </div>
-          <QuestionDisplay q={s.question} transport={transport ?? undefined} correctLetter={correctLetter} />
+          <QuestionDisplay q={s.question} transport={transport ?? undefined} correctLetters={correctLetters} solutionMedia={s.solutionMedia} />
           {s.phase === 'reveal' && s.solution && (
             <div className="b-solution"><span>Lösung</span><div className="pre">{s.solution}</div></div>
           )}

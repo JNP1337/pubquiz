@@ -30,7 +30,8 @@ type MediaResolver = (m: Media) => Media
 
 export function publicQuestion(q: Question, resolve: MediaResolver = m => m): PublicQuestion {
   const p: PublicQuestion = { id: q.id, type: q.type, prompt: q.prompt, media: q.media && resolve(q.media), points: q.points }
-  if (q.type === 'abcd') p.options = q.options
+  if (q.type === 'abcd') { p.options = q.options; if (isMulti(q)) p.multi = true }
+  if (q.type === 'free' && (q.answerCount ?? 1) > 1) p.answerCount = q.answerCount
   if (q.type === 'order') p.options = shuffle(q.options ?? [], q.id)
   if (q.type === 'match') {
     p.left = (q.pairs ?? []).map(x => x[0])
@@ -43,13 +44,25 @@ export function publicQuestion(q: Question, resolve: MediaResolver = m => m): Pu
   return p
 }
 
+/** ABCD: correct letters; several letters mean several correct answers. */
+export const correctLetters = (q: Question) => [...(q.correct ?? '')].filter(c => LETTERS.includes(c))
+export const isMulti = (q: Question) => q.type === 'abcd' && correctLetters(q).length > 1
+
+/** Free text with several answers: list of distinct answers, each with its accepted spellings. */
+function freeAnswers(q: Question): string[][] {
+  const multi = (q.answerCount ?? 1) > 1
+  const parts = (q.correct ?? '').split(';').map(s => s.trim()).filter(Boolean)
+  return multi ? parts.map(p => p.split('/').map(s => s.trim()).filter(Boolean)) : [parts]
+}
+
 export function solutionText(q: Question): string {
   switch (q.type) {
-    case 'abcd': {
-      const i = LETTERS.indexOf(q.correct ?? '')
-      return `${q.correct}: ${q.options?.[i] ?? ''}`
+    case 'abcd':
+      return correctLetters(q).map(l => `${l}: ${q.options?.[LETTERS.indexOf(l)] ?? ''}`).join('\n')
+    case 'free': {
+      const list = freeAnswers(q).map(a => a.join(' / '))
+      return (q.answerCount ?? 1) > 1 ? `${q.answerCount} gesucht:\n` + list.map(a => '• ' + a).join('\n') : list.join('')
     }
-    case 'free': return (q.correct ?? '').split(';').map(s => s.trim()).filter(Boolean).join(' / ')
     case 'slider': return `${q.slider?.correct}${q.slider?.unit ? ' ' + q.slider.unit : ''}`
     case 'order': return (q.options ?? []).map((o, i) => `${i + 1}. ${o}`).join('\n')
     case 'match': return (q.pairs ?? []).map(([l, r]) => `${l} → ${r}`).join('\n')
@@ -60,10 +73,19 @@ const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g
 
 /** Suggestion for free text answers: full points if it matches an accepted answer. */
 export function suggestFree(q: Question, value: unknown): number {
-  if (typeof value !== 'string' || !value.trim()) return 0
-  const v = norm(value)
-  const ok = (q.correct ?? '').split(';').map(norm).filter(Boolean)
-  return ok.some(o => o === v) ? q.points : 0
+  const n = q.answerCount ?? 1
+  const given = (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === 'string' && !!v.trim()).map(norm)
+  const answers = freeAnswers(q).map(a => a.map(norm).filter(Boolean))
+  // each correct answer counts once, however often a team wrote it
+  const hits = answers.filter(a => given.some(g => a.includes(g))).length
+  return half(q.points * Math.min(hits, n) / n)
+}
+
+/** Point steps for manual grading of a free text question. */
+export function gradeSteps(q: Question): number[] {
+  const n = q.answerCount ?? 1
+  if (n <= 1) return [0, q.points / 2, q.points]
+  return [...new Set(Array.from({ length: n + 1 }, (_, k) => half(q.points * k / n)))]
 }
 
 const half = (x: number) => Math.round(x * 2) / 2
@@ -72,7 +94,14 @@ const half = (x: number) => Math.round(x * 2) / 2
 export function autoScore(q: Question, value: unknown): number | undefined {
   if (value === undefined || value === null) return 0
   switch (q.type) {
-    case 'abcd': return value === q.correct ? q.points : 0
+    case 'abcd': {
+      const ok = correctLetters(q)
+      if (ok.length <= 1) return value === q.correct ? q.points : 0
+      // several correct: right picks minus wrong picks, never below 0
+      const picked = [...String(value)].filter(c => LETTERS.includes(c))
+      const hits = picked.filter(c => ok.includes(c)).length, wrong = picked.length - hits
+      return half(q.points * Math.max(0, hits - wrong) / ok.length)
+    }
     case 'free': return undefined
     case 'slider': {
       const s = q.slider!
@@ -137,8 +166,10 @@ export function toPublic(s: HostState, resolve?: MediaResolver): PublicState {
   if (['question', 'roundEnd', 'reveal'].includes(s.phase) && round) {
     p.questions = round.questions.slice(0, s.phase === 'question' ? s.unlocked : round.questions.length).map(x => publicQuestion(x, resolve))
   }
-  if (s.phase === 'reveal' && q) {
+  if (s.phase === 'reveal' && q && s.revealed?.[q.id]) {
     p.solution = solutionText(q)
+    if (q.type === 'abcd') p.correctLetters = correctLetters(q)
+    if (q.solutionMedia) p.solutionMedia = resolve ? resolve(q.solutionMedia) : q.solutionMedia
     if (q.type !== 'free' || s.grades[q.id]) p.points = Object.fromEntries(s.teams.map(t => [t.id, scoreFor(s, q, t.id)]))
   }
   if (s.phase === 'ranking' || s.phase === 'final') p.ranking = ranking(s, s.roundIdx)
@@ -157,8 +188,8 @@ export function uid() {
 export function formatAnswer(q: Question, v: unknown): string {
   if (v === undefined || v === null) return '–'
   switch (q.type) {
-    case 'abcd': return `${v}: ${q.options?.[LETTERS.indexOf(v as string)] ?? ''}`
-    case 'free': return String(v)
+    case 'abcd': return [...String(v)].map(l => `${l}: ${q.options?.[LETTERS.indexOf(l)] ?? ''}`).join(', ') || '–'
+    case 'free': return Array.isArray(v) ? v.map(x => String(x ?? '').trim() || '–').join(' · ') : String(v)
     case 'slider': return `${v}${q.slider?.unit ? ' ' + q.slider.unit : ''}`
     case 'order': return (v as string[]).join(' → ')
     case 'match': return (q.pairs ?? []).map(([l], i) => `${l}=${(v as string[])[i] || '?'}`).join(', ')
