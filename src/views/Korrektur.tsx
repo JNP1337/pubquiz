@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ModState, Question } from '../lib/types'
 import { connect, type Transport } from '../lib/transport'
-import { autoScore, correctionSteps, formatAnswer, ranking, scoreFor, solutionText, suggestFree } from '../lib/game'
+import { autoScore, correctionSteps, ranking, scoreFor, solutionText, suggestFree } from '../lib/game'
 import { hashParams, useNow } from '../lib/hooks'
 import { typeLabel } from '../components/QuestionDisplay'
+import { AnswerText } from '../components/AnswerText'
 import { RankingTable } from '../components/RankingTable'
 
 const PHASE: Record<string, string> = {
@@ -100,7 +101,7 @@ export function Korrektur() {
                     return (
                       <tr key={t.id} className={v === undefined ? 'missing' : ''}>
                         <td>{t.name}</td>
-                        <td>{v === undefined ? <i className="muted">keine Antwort</i> : formatAnswer(q, v)}</td>
+                        <td><AnswerText q={q} v={v} /></td>
                         <td className="num">
                           <span className="grade">
                             {correctionSteps(q).map(p => (
