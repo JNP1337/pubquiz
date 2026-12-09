@@ -5,6 +5,7 @@ Web-App für ein Pubquiz mit Beamer, Team-Handys und Quizmaster-Steuerung.
 - `#/host` – Quizmaster: Fragenkatalog (Excel-Vorlage) laden, Fragen einzeln freigeben, Runde schließen, Freitext bewerten, Rangliste zeigen
 - `#/beamer?code=XXXX` – Beamer-Ansicht (wird aus der Steuerung geöffnet)
 - `#/play?code=XXXX` – Team-Gerät (per QR-Code)
+- `#/korrektur?code=XXXX&key=…` – Korrektur-Helfer: sieht alle Antworten und Lösungen, bewertet Freitexte, korrigiert Punkte (auch bei automatisch gewerteten Fragen) und vergibt Bonuspunkte. Den Link (mit QR-Code) gibt es in der Steuerung unter »👥 Korrektur-Zugang«; er läuft über einen eigenen geheimen Kanal, den die Teams nicht kennen, und lässt sich dort jederzeit erneuern.
 
 Fragetypen: ABCD, Freitext, Schieberegler, Reihenfolge, Zuordnen. Medien: Bild, Audio, Video.
 

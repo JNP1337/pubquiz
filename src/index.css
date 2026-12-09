@@ -177,3 +177,8 @@ details { margin-top: 1rem; } summary { cursor: pointer; color: var(--muted); }
 .qdisplay .multi-hint { font-size: 1.1em; }
 .free-multi { display: flex; flex-direction: column; gap: .5rem; }
 .free-multi .multi-hint { margin: 0; }
+label.inline { display: inline-flex; align-items: center; gap: .4em; margin: 0; }
+label.inline input { width: auto; }
+.break { word-break: break-all; }
+button.sel { background: var(--accent); color: #1a1a1a; }
+.korrektur .grade { flex-wrap: wrap; justify-content: flex-end; }

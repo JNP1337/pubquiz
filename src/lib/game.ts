@@ -1,4 +1,4 @@
-import type { HostState, Media, PublicQuestion, PublicState, Question, RankRow } from './types'
+import type { HostState, Media, ModState, PublicQuestion, PublicState, Question, RankRow } from './types'
 
 export const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
@@ -122,15 +122,16 @@ export function autoScore(q: Question, value: unknown): number | undefined {
   }
 }
 
-export function scoreFor(s: HostState, q: Question, teamId: string): number {
+export function scoreFor(s: Pick<HostState, 'answers' | 'grades'>, q: Question, teamId: string): number {
   const val = s.answers[q.id]?.[teamId]
-  const auto = autoScore(q, val)
-  if (auto !== undefined) return auto
+  // a manual grade wins for every type, so points can also be corrected for auto-graded questions
   const g = s.grades[q.id]?.[teamId]
-  return g ?? suggestFree(q, val)
+  if (g !== undefined) return g
+  const auto = autoScore(q, val)
+  return auto ?? suggestFree(q, val)
 }
 
-export function ranking(s: HostState, uptoRound: number): RankRow[] {
+export function ranking(s: Pick<HostState, 'answers' | 'grades' | 'teams' | 'bonus'> & { quiz: { rounds: HostState['quiz']['rounds'] } }, uptoRound: number): RankRow[] {
   const rows = s.teams.map(t => {
     const rounds = s.quiz.rounds.slice(0, uptoRound + 1).map(r =>
       r.questions.reduce((sum, q) => sum + scoreFor(s, q, t.id), 0))
@@ -174,6 +175,25 @@ export function toPublic(s: HostState, resolve?: MediaResolver): PublicState {
   }
   if (s.phase === 'ranking' || s.phase === 'final') p.ranking = ranking(s, s.roundIdx)
   return p
+}
+
+/** State for the correction helper: everything needed to see answers and solutions and to fix points. */
+export function toMod(s: HostState): ModState {
+  return {
+    code: s.code, title: s.quiz.title, phase: s.phase, roundIdx: s.roundIdx, unlocked: s.unlocked,
+    rounds: s.quiz.rounds, teams: s.teams, answers: s.answers, grades: s.grades, bonus: s.bonus, sentAt: Date.now(),
+  }
+}
+
+/** Point steps offered when correcting a question by hand. */
+export function correctionSteps(q: Question): number[] {
+  if (q.type === 'free') return gradeSteps(q)
+  const n = q.type === 'order' ? q.options?.length ?? 1 : q.type === 'match' ? q.pairs?.length ?? 1 : q.type === 'abcd' ? Math.max(1, correctLetters(q).length) : 1
+  return [...new Set(Array.from({ length: n + 1 }, (_, k) => half(q.points * k / n)))]
+}
+
+export function newKey() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('')
 }
 
 export function newCode() {

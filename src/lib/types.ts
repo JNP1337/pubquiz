@@ -47,6 +47,22 @@ export interface HostState {
   grades: Record<string, Record<string, number>>    // qid -> teamId -> points (manual, free text)
   bonus: Record<string, number>                     // teamId -> extra points
   history?: { phase: Phase; roundIdx: number; qIdx: number }[]
+  modKey?: string                                   // secret for the correction link (second user)
+}
+
+/** What the correction helper (second user) gets: answers and solutions, sent on a secret channel. */
+export interface ModState {
+  code: string
+  title: string
+  phase: Phase
+  roundIdx: number
+  unlocked: number
+  rounds: Round[]
+  teams: Team[]
+  answers: HostState['answers']
+  grades: HostState['grades']
+  bonus: HostState['bonus']
+  sentAt: number
 }
 
 /** What the question looks like on devices: no solution. */
