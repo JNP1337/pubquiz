@@ -4,7 +4,7 @@ import { MediaView } from './MediaView'
 import type { Transport } from '../lib/transport'
 
 const TYPE_LABEL: Record<string, string> = {
-  abcd: 'Multiple Choice', free: 'Freie Antwort', slider: 'Schätzfrage', order: 'Reihenfolge', match: 'Zuordnen',
+  abcd: 'Multiple Choice', free: 'Freie Antwort', slider: 'Schätzfrage', order: 'Reihenfolge', match: 'Zuordnen', task: 'Aufgabe',
 }
 export const typeLabel = (t: string) => TYPE_LABEL[t] ?? t
 
@@ -42,6 +42,7 @@ export function QuestionDisplay({ q, transport, correctLetters, solutionMedia }:
           <div>{q.right?.map(r => <div key={r} className="chip alt">{r}</div>)}</div>
         </div>
       )}
+      {q.type === 'task' && <div className="multi-hint">Aufgabe · bis zu {q.points} Punkte</div>}
       {q.type === 'slider' && q.slider && (
         <div className="slider-range">Wert zwischen {q.slider.min} und {q.slider.max}{q.slider.unit ? ' ' + q.slider.unit : ''}</div>
       )}

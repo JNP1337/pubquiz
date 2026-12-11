@@ -106,7 +106,7 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
   const isSaved = (qid: string) => !!drafts[qid] && (stored[qid] ?? 0) >= drafts[qid].at
   const answered = (qid: string) => !!drafts[qid] || !!stored[qid]
   const done = s.done.includes(team.id)
-  const unanswered = qs.filter(x => !answered(x.id)).length
+  const unanswered = qs.filter(x => x.type !== 'task' && !answered(x.id)).length
 
   const finish = () => {
     if (!transport) return
@@ -132,7 +132,7 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
           <div className="q-tabs">
             {qs.map((x, i) => (
               <button key={x.id} className={(i === idx ? 'active ' : '') + (answered(x.id) ? 'answered' : '')} onClick={() => setCur(i)}>
-                {i + 1}{answered(x.id) ? ' ✓' : ''}
+                {i + 1}{x.type === 'task' ? ' 🎭' : answered(x.id) ? ' ✓' : ''}
               </button>
             ))}
             {open && qs.length < s.qCount && Array.from({ length: s.qCount - qs.length }, (_, i) => <button key={'l' + i} disabled className="locked">{qs.length + i + 1} 🔒</button>)}
@@ -154,7 +154,7 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
             {s.phase === 'reveal' && (
               <div className="t-reveal">
                 {idx === s.qIdx && s.solution !== undefined ? <>
-                  <div><b>Lösung:</b> <span className="pre">{s.solution}</span></div>
+                  {s.solution && <div><b>Lösung:</b> <span className="pre">{s.solution}</span></div>}
                   {s.solutionMedia?.type === 'image' && <MediaView media={s.solutionMedia} />}
                   {s.points ? <div className="t-points">{(s.points[team.id] ?? 0) > 0 ? `+${s.points[team.id]} Punkte 🎉` : '0 Punkte'}</div>
                     : <div className="muted">Wird vom Quizmaster bewertet.</div>}

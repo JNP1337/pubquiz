@@ -3,6 +3,7 @@ import { formatAnswer } from '../lib/game'
 
 /** A team's answer in grading tables. Matching answers get one pair per line, marked right or wrong. */
 export function AnswerText({ q, v }: { q: Question; v: unknown }) {
+  if (q.type === 'task') return <i className="muted">keine Eingabe nötig</i>
   if (v === undefined || v === null) return <i className="muted">keine Antwort</i>
   if (q.type === 'match' && Array.isArray(v)) {
     return (

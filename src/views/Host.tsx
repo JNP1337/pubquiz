@@ -69,7 +69,7 @@ function Setup({ onStart }: { onStart: (q: Quiz) => void }) {
         <h2>Medien</h2>
         <MediaManager needed={res ? quizMediaNames(res.quiz) : []} />
       </section>
-      <p><button onClick={() => onStart(demoQuiz)}>Demo-Quiz starten</button> <span className="muted small">alle fünf Fragetypen in drei Runden, mit Bild, Ton und Video</span></p>
+      <p><button onClick={() => onStart(demoQuiz)}>Demo-Quiz starten</button> <span className="muted small">alle Fragetypen in drei Runden, mit Bild, Ton und Video</span></p>
     </div>
   )
 }
@@ -216,7 +216,8 @@ function HostRunning({ initial: init0, onReset }: { initial: HostState; onReset:
   const [showMod, setShowMod] = useState(false)
   const rank = useMemo(() => ranking(s, s.roundIdx), [s])
   const answeredCount = (teamId: string) => round ? round.questions.filter(x => s.answers[x.id]?.[teamId] !== undefined).length : 0
-  const freeQs = round?.questions.filter(x => x.type === 'free') ?? []
+  const freeQs = round?.questions.filter(x => x.type === 'free' || x.type === 'task') ?? []
+  const answerable = (round?.questions ?? []).slice(0, s.unlocked).filter(x => x.type !== 'task').length
 
   return (
     <div className="host">
@@ -294,7 +295,7 @@ function HostRunning({ initial: init0, onReset }: { initial: HostState; onReset:
             <thead><tr><th>Team</th><th className="num">beantwortet</th><th>Status</th></tr></thead>
             <tbody>
               {s.teams.map(t => (
-                <tr key={t.id}><td>{t.name}</td><td className="num">{answeredCount(t.id)}/{s.unlocked}</td><td>{s.done[t.id] ? '✓ fertig' : <span className="muted">antwortet…</span>}</td></tr>
+                <tr key={t.id}><td>{t.name}</td><td className="num">{answeredCount(t.id)}/{answerable}</td><td>{s.done[t.id] ? '✓ fertig' : <span className="muted">antwortet…</span>}</td></tr>
               ))}
             </tbody>
           </table>
@@ -308,12 +309,12 @@ function HostRunning({ initial: init0, onReset }: { initial: HostState; onReset:
         <section className="panel">
           <h2>Runde {s.roundIdx + 1}: Abgabe geschlossen</h2>
           {freeQs.length === 0
-            ? <p>In dieser Runde gibt es keine Freitextfragen, alles ist automatisch gewertet.</p>
-            : <p>Bewerte die Freitext-Antworten. Grün markiert ist der Vorschlag (stimmt mit der Lösung überein). Ein Klick legt die Punkte fest.</p>}
+            ? <p>In dieser Runde gibt es keine Freitextfragen oder Aufgaben, alles ist automatisch gewertet.</p>
+            : <p>Bewerte die Freitext-Antworten und Aufgaben. Grün markiert ist der Vorschlag (bei Freitext: stimmt mit der Lösung überein). Ein Klick legt die Punkte fest. Aufgaben stehen auf 0, bis du Punkte vergibst; das geht auch noch während der Auflösung.</p>}
           {freeQs.map(fq => (
             <div key={fq.id} className="grade-block">
               <h3>{round.questions.indexOf(fq) + 1}. {fq.prompt}</h3>
-              <p className="solution"><b>Lösung:</b> <span className="pre">{solutionText(fq)}</span></p>
+              {solutionText(fq) && <p className="solution"><b>{fq.type === 'task' ? 'Notiz:' : 'Lösung:'}</b> <span className="pre">{solutionText(fq)}</span></p>}
               <AnswersTable s={s} q={fq} onGrade={(teamId, p) => update(d => { (d.grades[fq.id] ??= {})[teamId] = p })} />
             </div>
           ))}
@@ -400,7 +401,9 @@ function QuestionCard({ q, media, signed }: { q: Question; media: (a: string) =>
           {q.media.type !== 'image' && ctl}
         </div>
       )}
-      <p className="solution"><b>Lösung:</b> <span className="pre">{solutionText(q)}</span></p>
+      {q.type === 'task'
+        ? <p className="solution"><b>Aufgabe ohne Eingabe:</b> Teams tippen nichts ein, du vergibst 0 bis {q.points} Punkte (nach Abgabeschluss oder bei der Auflösung).{solutionText(q) && <><br /><b>Notiz:</b> <span className="pre">{solutionText(q)}</span></>}</p>
+        : <p className="solution"><b>Lösung:</b> <span className="pre">{solutionText(q)}</span></p>}
       {q.solutionMedia && (
         <div className="media-ctl">
           <div><p className="muted small">Lösungsmedium (erscheint mit der Lösung):</p><MediaView media={resolveMedia(q.solutionMedia, signed)} /></div>
@@ -426,12 +429,12 @@ function AnswersTable({ s, q, onGrade }: { s: HostState; q: Question; onGrade: (
               <td>{t.name}</td>
               <td><AnswerText q={q} v={v} /></td>
               <td className="num">
-                {q.type === 'free' && v !== undefined ? (
+                {(q.type === 'free' && v !== undefined) || q.type === 'task' ? (
                   <span className="grade">
                     {gradeSteps(q).map(p => (
                       <button key={p} className={pts === p ? (manual === undefined ? 'sel suggested' : 'sel') : ''}
                         title={manual === undefined && suggestFree(q, v) === p ? 'Vorschlag' : ''}
-                        onClick={() => onGrade(t.id, p)}>{p === 0 ? '✗ 0' : p === q.points ? `✓ ${p}` : (q.answerCount ?? 1) > 1 ? String(p) : `½ ${p}`}</button>
+                        onClick={() => onGrade(t.id, p)}>{q.type === 'task' ? String(p) : p === 0 ? '✗ 0' : p === q.points ? `✓ ${p}` : (q.answerCount ?? 1) > 1 ? String(p) : `½ ${p}`}</button>
                     ))}
                   </span>
                 ) : <>{manual !== undefined && <span className="muted small" title="von Hand korrigiert">✎ </span>}{pts}</>}

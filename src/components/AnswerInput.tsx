@@ -80,6 +80,13 @@ export function AnswerInput({ q, value, onChange, disabled }: {
         </ol>
       )
     }
+    case 'task':
+      return (
+        <div className="task-note">
+          <p>🎭 Hier müsst ihr nichts eintragen.</p>
+          <p className="muted small">Der Quizmaster erklärt die Aufgabe vorne und vergibt am Ende 0 bis {q.points} Punkte.</p>
+        </div>
+      )
     case 'match': {
       const sel = (value as string[] | undefined) ?? (q.left ?? []).map(() => '')
       return (

@@ -61,7 +61,7 @@ export function Korrektur() {
   const stale = now - seen > 15000
   const r = s.rounds[rIdx]
   const visible = r ? r.questions.slice(0, rIdx === s.roundIdx && s.phase === 'question' ? s.unlocked : rIdx > s.roundIdx || (rIdx === s.roundIdx && s.phase === 'roundIntro') ? 0 : r.questions.length) : []
-  const isOpen = (q: Question, teamId: string) => q.type === 'free' && s.answers[q.id]?.[teamId] !== undefined && s.grades[q.id]?.[teamId] === undefined
+  const isOpen = (q: Question, teamId: string) => q.type === 'task' ? s.grades[q.id]?.[teamId] === undefined : q.type === 'free' && s.answers[q.id]?.[teamId] !== undefined && s.grades[q.id]?.[teamId] === undefined
   const openCount = visible.reduce((n, q) => n + s.teams.filter(t => isOpen(q, t.id)).length, 0)
 
   return (
@@ -75,13 +75,13 @@ export function Korrektur() {
         {s.rounds.map((_, i) => (
           <button key={i} className={i === rIdx ? 'primary' : ''} onClick={() => setRound(i)}>Runde {i + 1}{i === s.roundIdx ? ' •' : ''}</button>
         ))}
-        <label className="inline"><input type="checkbox" checked={onlyOpen} onChange={e => setOnlyOpen(e.target.checked)} /> nur unbewertete Freitexte</label>
+        <label className="inline"><input type="checkbox" checked={onlyOpen} onChange={e => setOnlyOpen(e.target.checked)} /> nur unbewertete Freitexte/Aufgaben</label>
       </div>
 
       <section className="panel">
         <h2>Runde {rIdx + 1}: {r?.title}</h2>
         {visible.length === 0 && <p className="muted">Noch keine Fragen dieser Runde freigegeben.</p>}
-        {visible.length > 0 && <p className="muted small">{openCount ? `${openCount} Freitext-Antwort(en) noch nicht bestätigt (grün umrandet = Vorschlag).` : 'Alle Freitexte bewertet.'} Ein Klick auf eine Punktzahl legt sie fest, ↺ setzt auf die automatische Wertung zurück.</p>}
+        {visible.length > 0 && <p className="muted small">{openCount ? `${openCount} Freitext-Antwort(en)/Aufgaben noch nicht bewertet (grün umrandet = Vorschlag).` : 'Alle Freitexte und Aufgaben bewertet.'} Ein Klick auf eine Punktzahl legt sie fest, ↺ setzt auf die automatische Wertung zurück.</p>}
         {visible.map((q, i) => {
           const teams = onlyOpen ? s.teams.filter(t => isOpen(q, t.id)) : s.teams
           if (onlyOpen && !teams.length) return null
@@ -89,7 +89,7 @@ export function Korrektur() {
             <div key={q.id} className="grade-block">
               <div className="q-head"><span className="tag">{i + 1} · {typeLabel(q.type)} · {q.points} P.</span></div>
               <h3>{q.prompt}</h3>
-              <p className="solution"><b>Gesucht:</b> <span className="pre">{solutionText(q)}</span></p>
+              {(q.type !== 'task' || solutionText(q)) && <p className="solution"><b>{q.type === 'task' ? 'Notiz:' : 'Gesucht:'}</b> <span className="pre">{solutionText(q)}</span></p>}
               <table className="answers">
                 <thead><tr><th>Team</th><th>Antwort</th><th className="num">Punkte</th></tr></thead>
                 <tbody>

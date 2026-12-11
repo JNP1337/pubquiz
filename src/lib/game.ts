@@ -66,6 +66,7 @@ export function solutionText(q: Question): string {
     case 'slider': return `${q.slider?.correct}${q.slider?.unit ? ' ' + q.slider.unit : ''}`
     case 'order': return (q.options ?? []).map((o, i) => `${i + 1}. ${o}`).join('\n')
     case 'match': return (q.pairs ?? []).map(([l, r]) => `${l} → ${r}`).join('\n')
+    case 'task': return q.correct ?? ''
   }
 }
 
@@ -83,6 +84,7 @@ export function suggestFree(q: Question, value: unknown): number {
 
 /** Point steps for manual grading of a free text question. */
 export function gradeSteps(q: Question): number[] {
+  if (q.type === 'task') return Array.from({ length: Math.max(1, Math.round(q.points)) + 1 }, (_, k) => k)
   const n = q.answerCount ?? 1
   if (n <= 1) return [0, q.points / 2, q.points]
   return [...new Set(Array.from({ length: n + 1 }, (_, k) => half(q.points * k / n)))]
@@ -92,6 +94,7 @@ const half = (x: number) => Math.round(x * 2) / 2
 
 /** Points for automatically graded types. Free text returns undefined (manual). */
 export function autoScore(q: Question, value: unknown): number | undefined {
+  if (q.type === 'task') return undefined
   if (value === undefined || value === null) return 0
   switch (q.type) {
     case 'abcd': {
@@ -127,6 +130,7 @@ export function scoreFor(s: Pick<HostState, 'answers' | 'grades'>, q: Question, 
   // a manual grade wins for every type, so points can also be corrected for auto-graded questions
   const g = s.grades[q.id]?.[teamId]
   if (g !== undefined) return g
+  if (q.type === 'task') return 0
   const auto = autoScore(q, val)
   return auto ?? suggestFree(q, val)
 }
@@ -171,7 +175,7 @@ export function toPublic(s: HostState, resolve?: MediaResolver): PublicState {
     p.solution = solutionText(q)
     if (q.type === 'abcd') p.correctLetters = correctLetters(q)
     if (q.solutionMedia) p.solutionMedia = resolve ? resolve(q.solutionMedia) : q.solutionMedia
-    if (q.type !== 'free' || s.grades[q.id]) p.points = Object.fromEntries(s.teams.map(t => [t.id, scoreFor(s, q, t.id)]))
+    if ((q.type !== 'free' && q.type !== 'task') || s.grades[q.id]) p.points = Object.fromEntries(s.teams.map(t => [t.id, scoreFor(s, q, t.id)]))
   }
   if (s.phase === 'ranking' || s.phase === 'final') p.ranking = ranking(s, s.roundIdx)
   return p
@@ -187,7 +191,7 @@ export function toMod(s: HostState): ModState {
 
 /** Point steps offered when correcting a question by hand. */
 export function correctionSteps(q: Question): number[] {
-  if (q.type === 'free') return gradeSteps(q)
+  if (q.type === 'free' || q.type === 'task') return gradeSteps(q)
   const n = q.type === 'order' ? q.options?.length ?? 1 : q.type === 'match' ? q.pairs?.length ?? 1 : q.type === 'abcd' ? Math.max(1, correctLetters(q).length) : 1
   return [...new Set(Array.from({ length: n + 1 }, (_, k) => half(q.points * k / n)))]
 }
@@ -206,6 +210,7 @@ export function uid() {
 }
 
 export function formatAnswer(q: Question, v: unknown): string {
+  if (q.type === 'task') return 'keine Eingabe'
   if (v === undefined || v === null) return '–'
   switch (q.type) {
     case 'abcd': return [...String(v)].map(l => `${l}: ${q.options?.[LETTERS.indexOf(l)] ?? ''}`).join(', ') || '–'

@@ -5,6 +5,7 @@ type Cell = string | number | boolean | Date | null | undefined
 const TYPES: Record<string, QType> = {
   abcd: 'abcd', 'multiple choice': 'abcd', freitext: 'free', 'freie antwort': 'free',
   schieberegler: 'slider', 'schätzfrage': 'slider', reihenfolge: 'order', puzzle: 'order', zuordnen: 'match',
+  aufgabe: 'task', 'interaktive aufgabe': 'task', interaktiv: 'task', 'ohne antwort': 'task',
 }
 const MEDIA: Record<string, MediaType> = { bild: 'image', audio: 'audio', ton: 'audio', video: 'video' }
 
@@ -84,6 +85,11 @@ export function rowsToQuiz(rows: Cell[][], title: string, mediaBase: string): Im
         }
         break
       }
+      case 'task':
+        // nothing to answer; »Lösung« is optional (shown at the reveal, e.g. what the task was about)
+        if (sol) q.correct = sol
+        if (!Number.isInteger(q.points) || q.points < 1 || q.points > 20) return err('Aufgabe: Punkte (Höchstpunktzahl) als ganze Zahl von 1 bis 20 eintragen')
+        break
       case 'slider': {
         const min = num(r[C.min]) ?? 0, max = num(r[C.max]) ?? 100, step = num(r[C.step]) ?? 1, correct = num(sol)
         if (correct === undefined || Number.isNaN(correct)) return err('Schieberegler braucht eine Zahl als Lösung')

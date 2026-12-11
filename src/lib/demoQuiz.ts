@@ -28,6 +28,7 @@ export const demoQuiz: Quiz = {
         { id: 'd10', type: 'free', prompt: 'Nennt drei der vier Jahreszeiten.', answerCount: 3, correct: 'Frühling/Frühjahr; Sommer; Herbst; Winter', points: 3 },
         { id: 'd7', type: 'order', prompt: 'Sortiere die Planeten nach Entfernung zur Sonne (nächster zuerst).', options: ['Merkur', 'Venus', 'Erde', 'Mars', 'Jupiter'], points: 3 },
         { id: 'd8', type: 'match', prompt: 'Ordne jedem Land seine Hauptstadt zu.', pairs: [['Frankreich', 'Paris'], ['Spanien', 'Madrid'], ['Italien', 'Rom'], ['Portugal', 'Lissabon']], points: 4 },
+        { id: 'd11', type: 'task', prompt: 'Baut als Team eine menschliche Pyramide und zeigt sie dem Quizmaster!', correct: '3 P. für die höchste Pyramide', points: 3 },
       ],
     },
   ],

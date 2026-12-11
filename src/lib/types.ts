@@ -1,4 +1,4 @@
-export type QType = 'abcd' | 'free' | 'slider' | 'order' | 'match'
+export type QType = 'abcd' | 'free' | 'slider' | 'order' | 'match' | 'task'  // task: no input, quizmaster awards points
 export type MediaType = 'image' | 'audio' | 'video'
 
 export interface Media { type: MediaType; src: string }
@@ -13,7 +13,7 @@ export interface Question {
   timeLimit?: number
   options?: string[]          // abcd: 4 answers; order: items in correct order
   pairs?: [string, string][]  // match: correct pairs
-  correct?: string            // abcd: 'A'..'D' or several letters ('AC') = several correct; free: accepted answers separated by ';'
+  correct?: string            // task: optional note for the quizmaster / solution text; abcd: 'A'..'D' or several letters ('AC') = several correct; free: accepted answers separated by ';'
   answerCount?: number        // free: number of answers asked (>1: ';' separates distinct answers, '/' alternative spellings)
   slider?: { min: number; max: number; step: number; unit?: string; correct: number; tolerance: number }
 }
