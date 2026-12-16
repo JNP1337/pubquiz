@@ -10,6 +10,8 @@ import { HostClock } from '../components/Timer'
 import { AnswerText } from '../components/AnswerText'
 import { RankingTable } from '../components/RankingTable'
 import { MediaView } from '../components/MediaView'
+import { OrderImageRow } from '../components/OrderItem'
+import { isImageItem } from '../lib/items'
 import { typeLabel } from '../components/QuestionDisplay'
 import { MediaManager } from '../components/MediaManager'
 import { quizMediaNames, resolveMedia, signAll, type Signed } from '../lib/media'
@@ -186,7 +188,7 @@ function HostRunning({ initial: init0, onReset }: { initial: HostState; onReset:
       .catch(e => setMediaErr('Medien konnten nicht geladen werden: ' + (e as Error).message))
   }, [mediaNames, broadcast])
   useEffect(() => { sign(); const iv = setInterval(sign, 6 * 3600_000); return () => clearInterval(iv) }, [sign])
-  const missingMedia = mediaNames.filter(n => !signed[n] && !['skyline.svg', 'skyline-loesung.svg', 'ton.mp3', 'clip.mp4'].includes(n))
+  const missingMedia = mediaNames.filter(n => !signed[n] && !['skyline.svg', 'skyline-loesung.svg', 'ton.mp3', 'clip.mp4', 'form-dreieck.svg', 'form-viereck.svg', 'form-fuenfeck.svg', 'form-sechseck.svg'].includes(n))
 
   useEffect(() => { QRCode.toDataURL(playUrl(s.code), { margin: 1, width: 240 }).then(setQr) }, [s.code])
 
@@ -404,6 +406,10 @@ function QuestionCard({ q, media, signed }: { q: Question; media: (a: string) =>
       {q.type === 'task'
         ? <p className="solution"><b>Aufgabe ohne Eingabe:</b> Teams tippen nichts ein, du vergibst 0 bis {q.points} Punkte (nach Abgabeschluss oder bei der Auflösung).{solutionText(q) && <><br /><b>Notiz:</b> <span className="pre">{solutionText(q)}</span></>}</p>
         : <p className="solution"><b>Lösung:</b> <span className="pre">{solutionText(q)}</span></p>}
+      {q.type === 'order' && q.options?.some(isImageItem) && (
+        <OrderImageRow items={q.options} numbered
+          images={Object.fromEntries(q.options.filter(isImageItem).map(o => [o, resolveMedia({ type: 'image', src: o }, signed).src]))} />
+      )}
       {q.solutionMedia && (
         <div className="media-ctl">
           <div><p className="muted small">Lösungsmedium (erscheint mit der Lösung):</p><MediaView media={resolveMedia(q.solutionMedia, signed)} /></div>

@@ -99,6 +99,7 @@ export function rowsToQuiz(rows: Cell[][], title: string, mediaBase: string): Im
       }
       case 'order':
         if (opts.length < 2) return err('Reihenfolge braucht mindestens 2 Elemente')
+        if (new Set(opts).size < opts.length) return err('Reihenfolge: jedes Element (bzw. jede Bilddatei) darf nur einmal vorkommen')
         q.options = opts
         break
       case 'match': {

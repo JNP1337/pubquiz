@@ -9,6 +9,7 @@ import { online } from '../lib/transport'
 const store = online ? localStorage : sessionStorage
 import { AnswerInput } from '../components/AnswerInput'
 import { MediaView } from '../components/MediaView'
+import { OrderImageRow } from '../components/OrderItem'
 import { RankingTable } from '../components/RankingTable'
 
 function defaultValue(q: PublicQuestion): unknown {
@@ -154,7 +155,8 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
             {s.phase === 'reveal' && (
               <div className="t-reveal">
                 {idx === s.qIdx && s.solution !== undefined ? <>
-                  {s.solution && <div><b>Lösung:</b> <span className="pre">{s.solution}</span></div>}
+                  {s.solution && !(s.solutionOrder && q.optionImages) && <div><b>Lösung:</b> <span className="pre">{s.solution}</span></div>}
+                  {s.solutionOrder && q.optionImages && <div><b>Lösung:</b><OrderImageRow items={s.solutionOrder} images={q.optionImages} numbered /></div>}
                   {s.solutionMedia?.type === 'image' && <MediaView media={s.solutionMedia} />}
                   {s.points ? <div className="t-points">{(s.points[team.id] ?? 0) > 0 ? `+${s.points[team.id]} Punkte 🎉` : '0 Punkte'}</div>
                     : <div className="muted">Wird vom Quizmaster bewertet.</div>}

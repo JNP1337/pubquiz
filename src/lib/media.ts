@@ -1,5 +1,6 @@
 import type { Media, Quiz } from './types'
 import { online, supabase } from './transport'
+import { isImageItem } from './items'
 
 /** Private storage bucket for quiz media. Only the logged-in quizmaster can read or upload. */
 export const BUCKET = 'quiz-media'
@@ -21,6 +22,10 @@ export function quizMediaNames(quiz: Quiz): string[] {
   for (const r of quiz.rounds) for (const q of r.questions) {
     for (const m of [q.media, q.solutionMedia]) {
       const n = m && mediaName(m.src)
+      if (n) names.add(n)
+    }
+    if (q.type === 'order') for (const o of q.options ?? []) {
+      const n = isImageItem(o) && mediaName(o)
       if (n) names.add(n)
     }
   }

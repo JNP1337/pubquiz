@@ -1,5 +1,7 @@
 import type { PublicQuestion } from '../lib/types'
+import { useState } from 'react'
 import { LETTERS } from '../lib/game'
+import { OrderItem } from './OrderItem'
 
 /** Input for one question on a team device. value is controlled. */
 export function AnswerInput({ q, value, onChange, disabled }: {
@@ -62,24 +64,8 @@ export function AnswerInput({ q, value, onChange, disabled }: {
         </div>
       )
     }
-    case 'order': {
-      const items = (value as string[] | undefined) ?? q.options ?? []
-      const move = (i: number, d: number) => {
-        const a = [...items]; [a[i], a[i + d]] = [a[i + d], a[i]]; onChange(a)
-      }
-      return (
-        <ol className="order-list">
-          {items.map((it, i) => (
-            <li key={it}>
-              <span className="order-no">{i + 1}</span>
-              <span className="order-text">{it}</span>
-              <button disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label="nach oben">▲</button>
-              <button disabled={disabled || i === items.length - 1} onClick={() => move(i, 1)} aria-label="nach unten">▼</button>
-            </li>
-          ))}
-        </ol>
-      )
-    }
+    case 'order':
+      return <OrderInput q={q} value={value} onChange={onChange} disabled={disabled} />
     case 'task':
       return (
         <div className="task-note">
@@ -107,6 +93,33 @@ export function AnswerInput({ q, value, onChange, disabled }: {
       )
     }
   }
+}
+
+function OrderInput({ q, value, onChange, disabled }: {
+  q: PublicQuestion; value: unknown; onChange: (v: unknown) => void; disabled?: boolean
+}) {
+  const [zoom, setZoom] = useState<string | null>(null)
+  const items = (value as string[] | undefined) ?? q.options ?? []
+  const move = (i: number, d: number) => {
+    const a = [...items]; [a[i], a[i + d]] = [a[i + d], a[i]]; onChange(a)
+  }
+  const pics = !!q.optionImages
+  return (
+    <>
+      {pics && <p className="muted small">Tippt auf ein Bild, um es groß zu sehen.</p>}
+      <ol className={'order-list' + (pics ? ' pics' : '')}>
+        {items.map((it, i) => (
+          <li key={it}>
+            <span className="order-no">{i + 1}</span>
+            <OrderItem item={it} images={q.optionImages} className="order-text" onZoom={setZoom} />
+            <button disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label="nach oben">▲</button>
+            <button disabled={disabled || i === items.length - 1} onClick={() => move(i, 1)} aria-label="nach unten">▼</button>
+          </li>
+        ))}
+      </ol>
+      {zoom && <div className="zoom" onClick={() => setZoom(null)}><img src={zoom} alt="" /><span>Tippen zum Schließen</span></div>}
+    </>
+  )
 }
 
 export function isComplete(q: PublicQuestion, v: unknown) {

@@ -135,6 +135,16 @@ tr.missing td { color: var(--muted); }
 .order-no { background: var(--accent); color: #222; font-weight: 800; border-radius: 50%; width: 1.8em; height: 1.8em; display: grid; place-items: center; flex: none; }
 .order-text { flex: 1; font-size: 1.1rem; }
 .order-list button { padding: .5em .8em; }
+.order-list .order-img { flex: 1; min-width: 0; height: 120px; object-fit: contain; cursor: zoom-in; }
+.order-imgs { display: flex; flex-wrap: wrap; gap: .8em; justify-content: center; margin: .6em 0; }
+.order-imgs figure { margin: 0; text-align: center; }
+.order-imgs .order-img { display: block; height: 140px; max-width: 220px; object-fit: contain; border-radius: 10px; }
+.order-imgs.big .order-img { height: 26vh; max-width: 30vw; }
+.order-imgs figcaption { margin-top: .3em; font-weight: 600; }
+.order-imgs.big figcaption { font-size: 1.4em; }
+.zoom { position: fixed; inset: 0; background: #000d; z-index: 50; display: grid; place-items: center; padding: 1rem; }
+.zoom img { max-width: 100%; max-height: 85vh; object-fit: contain; border-radius: 10px; }
+.zoom span { color: #fff; opacity: .7; }
 .match-input label { display: grid; grid-template-columns: 1fr 1.3fr; gap: .6rem; align-items: center; margin: .5rem 0; }
 .submit { width: 100%; margin-top: 1rem; }
 .submit.done { background: var(--ok); }
