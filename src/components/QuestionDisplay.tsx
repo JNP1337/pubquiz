@@ -1,6 +1,7 @@
 import type { Media, PublicQuestion } from '../lib/types'
 import { LETTERS } from '../lib/game'
 import { MediaView } from './MediaView'
+import { OrderImageRow } from './OrderItem'
 import type { Transport } from '../lib/transport'
 
 const TYPE_LABEL: Record<string, string> = {
@@ -9,7 +10,7 @@ const TYPE_LABEL: Record<string, string> = {
 export const typeLabel = (t: string) => TYPE_LABEL[t] ?? t
 
 /** Big projector rendering of a question. */
-export function QuestionDisplay({ q, transport, correctLetters, solutionMedia }: { q: PublicQuestion; transport?: Transport; correctLetters?: string[]; solutionMedia?: Media }) {
+export function QuestionDisplay({ q, transport, correctLetters, solutionMedia, solutionOrder }: { q: PublicQuestion; transport?: Transport; correctLetters?: string[]; solutionMedia?: Media; solutionOrder?: string[] }) {
   // play/pause from the quizmaster goes to the solution clip once it is shown, otherwise to the question media
   const solCtl = !!solutionMedia && solutionMedia.type !== 'image'
   return (
@@ -33,7 +34,8 @@ export function QuestionDisplay({ q, transport, correctLetters, solutionMedia }:
           ))}
         </div>
       )}
-      {q.type === 'order' && (
+      {q.type === 'order' && q.optionImages && <OrderImageRow items={solutionOrder ?? q.options ?? []} images={q.optionImages} numbered={!!solutionOrder} big />}
+      {q.type === 'order' && !q.optionImages && (
         <div className="chips">{q.options?.map(o => <span key={o} className="chip">{o}</span>)}</div>
       )}
       {q.type === 'match' && (

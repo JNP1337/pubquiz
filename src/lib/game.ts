@@ -1,4 +1,5 @@
 import type { HostState, Media, ModState, PublicQuestion, PublicState, Question, RankRow } from './types'
+import { isImageItem, itemLabel } from './items'
 
 export const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
@@ -32,7 +33,11 @@ export function publicQuestion(q: Question, resolve: MediaResolver = m => m): Pu
   const p: PublicQuestion = { id: q.id, type: q.type, prompt: q.prompt, media: q.media && resolve(q.media), points: q.points }
   if (q.type === 'abcd') { p.options = q.options; if (isMulti(q)) p.multi = true }
   if (q.type === 'free' && (q.answerCount ?? 1) > 1) p.answerCount = q.answerCount
-  if (q.type === 'order') p.options = shuffle(q.options ?? [], q.id)
+  if (q.type === 'order') {
+    p.options = shuffle(q.options ?? [], q.id)
+    const imgs = (q.options ?? []).filter(isImageItem)
+    if (imgs.length) p.optionImages = Object.fromEntries(imgs.map(o => [o, resolve({ type: 'image', src: o }).src]))
+  }
   if (q.type === 'match') {
     p.left = (q.pairs ?? []).map(x => x[0])
     p.right = shuffle((q.pairs ?? []).map(x => x[1]), q.id)
@@ -64,7 +69,7 @@ export function solutionText(q: Question): string {
       return (q.answerCount ?? 1) > 1 ? `${q.answerCount} gesucht:\n` + list.map(a => '• ' + a).join('\n') : list.join('')
     }
     case 'slider': return `${q.slider?.correct}${q.slider?.unit ? ' ' + q.slider.unit : ''}`
-    case 'order': return (q.options ?? []).map((o, i) => `${i + 1}. ${o}`).join('\n')
+    case 'order': return (q.options ?? []).map((o, i) => `${i + 1}. ${itemLabel(o)}`).join('\n')
     case 'match': return (q.pairs ?? []).map(([l, r]) => `${l} → ${r}`).join('\n')
     case 'task': return q.correct ?? ''
   }
@@ -174,6 +179,7 @@ export function toPublic(s: HostState, resolve?: MediaResolver): PublicState {
   if (s.phase === 'reveal' && q && s.revealed?.[q.id]) {
     p.solution = solutionText(q)
     if (q.type === 'abcd') p.correctLetters = correctLetters(q)
+    if (q.type === 'order' && q.options?.some(isImageItem)) p.solutionOrder = q.options
     if (q.solutionMedia) p.solutionMedia = resolve ? resolve(q.solutionMedia) : q.solutionMedia
     if ((q.type !== 'free' && q.type !== 'task') || s.grades[q.id]) p.points = Object.fromEntries(s.teams.map(t => [t.id, scoreFor(s, q, t.id)]))
   }
@@ -216,7 +222,7 @@ export function formatAnswer(q: Question, v: unknown): string {
     case 'abcd': return [...String(v)].map(l => `${l}: ${q.options?.[LETTERS.indexOf(l)] ?? ''}`).join(', ') || '–'
     case 'free': return Array.isArray(v) ? v.map(x => String(x ?? '').trim() || '–').join(' · ') : String(v)
     case 'slider': return `${v}${q.slider?.unit ? ' ' + q.slider.unit : ''}`
-    case 'order': return (v as string[]).join(' → ')
+    case 'order': return (v as string[]).map(itemLabel).join(' → ')
     case 'match': return (q.pairs ?? []).map(([l], i) => `${l}=${(v as string[])[i] || '?'}`).join(', ')
   }
 }

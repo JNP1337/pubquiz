@@ -11,7 +11,7 @@ export interface Question {
   solutionMedia?: Media       // shown together with the solution (e.g. the full picture)
   points: number
   timeLimit?: number
-  options?: string[]          // abcd: 4 answers; order: items in correct order
+  options?: string[]          // abcd: 4 answers; order: items in correct order (text or image file names)
   pairs?: [string, string][]  // match: correct pairs
   correct?: string            // task: optional note for the quizmaster / solution text; abcd: 'A'..'D' or several letters ('AC') = several correct; free: accepted answers separated by ';'
   answerCount?: number        // free: number of answers asked (>1: ';' separates distinct answers, '/' alternative spellings)
@@ -73,6 +73,7 @@ export interface PublicQuestion {
   media?: Media
   points: number
   options?: string[]   // abcd answers / shuffled order items
+  optionImages?: Record<string, string> // order: item (image file name) -> displayable link
   multi?: boolean      // abcd: several answers can be selected (several are correct)
   answerCount?: number // free: number of answer fields
   left?: string[]      // match
@@ -95,6 +96,7 @@ export interface PublicState {
   questions?: PublicQuestion[] // unlocked questions of the round (team devices)
   solution?: string          // reveal: solution of question qIdx, only once the quizmaster shows it
   solutionMedia?: Media      // reveal: extra media for the solution
+  solutionOrder?: string[]   // reveal: correct order of an order question with images
   correctLetters?: string[]  // reveal: correct letters of an ABCD question
   points?: Record<string, number>  // reveal: teamId -> points for question qIdx (not for free text)
   teams: Team[]
