@@ -31,6 +31,7 @@ type MediaResolver = (m: Media) => Media
 
 export function publicQuestion(q: Question, resolve: MediaResolver = m => m): PublicQuestion {
   const p: PublicQuestion = { id: q.id, type: q.type, prompt: q.prompt, media: q.media && resolve(q.media), points: q.points }
+  if (q.moreMedia?.length) p.moreMedia = q.moreMedia.map(resolve)
   if (q.type === 'abcd') { p.options = q.options; if (isMulti(q)) p.multi = true }
   if (q.type === 'free' && (q.answerCount ?? 1) > 1) p.answerCount = q.answerCount
   if (q.type === 'order') {

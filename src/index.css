@@ -60,6 +60,11 @@ tr.missing td { color: var(--muted); }
 .media { max-width: 100%; border-radius: 12px; display: block; }
 .media.big { max-height: 42vh; margin: 0 auto; }
 .media.audio { display: flex; align-items: center; gap: 1rem; justify-content: center; }
+.audio-label { font-size: 1.6rem; font-weight: 700; margin-left: .3rem; vertical-align: middle; }
+.media-list { display: flex; flex-wrap: wrap; gap: .8rem 2rem; justify-content: center; align-items: center; }
+.media-list.big .media.big { max-height: 30vh; margin: 0; }
+.media-list .media.audio { gap: .6rem; }
+.media-no { font-size: 1.3rem; }
 .audio-icon { font-size: 3rem; }
 
 /* beamer */

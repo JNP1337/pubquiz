@@ -8,6 +8,7 @@ export interface Question {
   type: QType
   prompt: string
   media?: Media
+  moreMedia?: Media[]         // further question media (several file names in »Mediendatei«)
   solutionMedia?: Media       // shown together with the solution (e.g. the full picture)
   points: number
   timeLimit?: number
@@ -71,6 +72,7 @@ export interface PublicQuestion {
   type: QType
   prompt: string
   media?: Media
+  moreMedia?: Media[]
   points: number
   options?: string[]   // abcd answers / shuffled order items
   optionImages?: Record<string, string> // order: item (image file name) -> displayable link
@@ -105,3 +107,9 @@ export interface PublicState {
   ranking?: RankRow[]
   sentAt: number
 }
+
+/** Target of a play/pause command: index of the question medium (0 = first) or 'sol' for the solution medium. */
+export type MediaTarget = number | 'sol'
+
+/** All media of a question in order. */
+export const questionMedia = (q: { media?: Media; moreMedia?: Media[] }): Media[] => (q.media ? [q.media, ...(q.moreMedia ?? [])] : [])

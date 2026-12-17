@@ -27,6 +27,19 @@ function toMedia(file: string, type: MediaType | undefined, mediaBase: string): 
   return { type: t, src: /^https?:\/\//.test(file) ? file : mediaBase + encodeURIComponent(file) }
 }
 
+/** Type from the file extension; falls back to the given type (column »Medientyp«), then image. */
+function detectType(file: string, fallback: MediaType | undefined): MediaType | undefined {
+  if (/\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(file)) return 'audio'
+  if (/\.(mp4|webm|mov|m4v)$/i.test(file)) return 'video'
+  if (/\.(jpe?g|png|gif|webp|svg|avif|bmp)$/i.test(file)) return 'image'
+  return fallback
+}
+
+/** »Mediendatei« may hold several file names, separated by ; or line breaks. */
+export function splitFiles(cell: string): string[] {
+  return cell.split(/[;\n]+/).map(x => x.trim()).filter(Boolean)
+}
+
 /** Converts the rows of the sheet »Fragen« (first row = headers) into a quiz. */
 export function rowsToQuiz(rows: Cell[][], title: string, mediaBase: string): ImportResult {
   const errors: string[] = []
@@ -59,7 +72,12 @@ export function rowsToQuiz(rows: Cell[][], title: string, mediaBase: string): Im
     const q: Question = { id: `r${line}`, type, prompt, points: num(r[C.pts]) ?? 1 }
     const t = num(r[C.time]); if (t) q.timeLimit = t
     const mfile = C.mfile >= 0 ? str(r[C.mfile]) : ''
-    if (mfile) q.media = toMedia(mfile, MEDIA[str(r[C.mtype]).toLowerCase()], mediaBase)
+    if (mfile) {
+      const files = splitFiles(mfile), mtype = MEDIA[str(r[C.mtype]).toLowerCase()]
+      const list = files.length === 1 ? [toMedia(files[0], mtype, mediaBase)] : files.map(f => toMedia(f, detectType(f, mtype), mediaBase))
+      q.media = list[0]
+      if (list.length > 1) q.moreMedia = list.slice(1)
+    }
     const smfile = C.smfile >= 0 ? str(r[C.smfile]) : ''
     if (smfile) q.solutionMedia = toMedia(smfile, undefined, mediaBase)
     const sol = str(r[C.sol])

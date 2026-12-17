@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import type { HostState, Question, Quiz } from '../lib/types'
+import { questionMedia, type HostState, type MediaTarget, type Question, type Quiz } from '../lib/types'
 import { connect, type Transport } from '../lib/transport'
 import { currentQuestion, gradeSteps, newCode, newKey, ranking, scoreFor, solutionText, suggestFree, toMod, toPublic } from '../lib/game'
 import { demoQuiz } from '../lib/demoQuiz'
@@ -188,7 +188,7 @@ function HostRunning({ initial: init0, onReset }: { initial: HostState; onReset:
       .catch(e => setMediaErr('Medien konnten nicht geladen werden: ' + (e as Error).message))
   }, [mediaNames, broadcast])
   useEffect(() => { sign(); const iv = setInterval(sign, 6 * 3600_000); return () => clearInterval(iv) }, [sign])
-  const missingMedia = mediaNames.filter(n => !signed[n] && !['skyline.svg', 'skyline-loesung.svg', 'ton.mp3', 'clip.mp4', 'form-dreieck.svg', 'form-viereck.svg', 'form-fuenfeck.svg', 'form-sechseck.svg'].includes(n))
+  const missingMedia = mediaNames.filter(n => !signed[n] && !['skyline.svg', 'skyline-loesung.svg', 'ton.mp3', 'ton-tief.mp3', 'ton-hoch.mp3', 'clip.mp4', 'form-dreieck.svg', 'form-viereck.svg', 'form-fuenfeck.svg', 'form-sechseck.svg'].includes(n))
 
   useEffect(() => { QRCode.toDataURL(playUrl(s.code), { margin: 1, width: 240 }).then(setQr) }, [s.code])
 
@@ -212,7 +212,7 @@ function HostRunning({ initial: init0, onReset }: { initial: HostState; onReset:
     const h = d.history?.pop(); if (!h) return
     d.phase = h.phase; d.roundIdx = h.roundIdx; d.qIdx = h.qIdx
   })
-  const media = (action: string) => tRef.current?.send('media', { action })
+  const media = (action: string, target: MediaTarget) => tRef.current?.send('media', { action, target })
   const openBeamer = () => window.open(`${location.pathname}#/beamer?code=${s.code}${location.hash.includes('local') ? '&local' : ''}`, 'beamer', 'width=1280,height=720')
 
   const [showMod, setShowMod] = useState(false)
@@ -384,25 +384,27 @@ function ModAccess({ code, modKey, seen, onRenew }: { code: string; modKey: stri
   )
 }
 
-function QuestionCard({ q, media, signed }: { q: Question; media: (a: string) => void; signed: Signed }) {
-  const ctl = (
+function QuestionCard({ q, media, signed }: { q: Question; media: (a: string, target: MediaTarget) => void; signed: Signed }) {
+  const qm = questionMedia(q)
+  const ctl = (target: MediaTarget, label: string) => (
     <div>
-      <p className="muted small">Steuert das Medium auf dem Beamer:</p>
-      <button onClick={() => media('play')}>▶ Abspielen</button>
-      <button onClick={() => media('pause')}>⏸ Pause</button>
-      <button onClick={() => media('restart')}>⏮ Von vorn</button>
+      <p className="muted small">Steuert {label} auf dem Beamer:</p>
+      <button onClick={() => media('play', target)}>▶ Abspielen</button>
+      <button onClick={() => media('pause', target)}>⏸ Pause</button>
+      <button onClick={() => media('restart', target)}>⏮ Von vorn</button>
     </div>
   )
   return (
     <>
       <div className="q-head"><span className="tag">{typeLabel(q.type)} · {q.points} P.</span></div>
       <h2>{q.prompt}</h2>
-      {q.media && (
-        <div className="media-ctl">
-          <MediaView media={resolveMedia(q.media, signed)} />
-          {q.media.type !== 'image' && ctl}
+      {qm.map((m, i) => (
+        <div className="media-ctl" key={i}>
+          {qm.length > 1 && <b className="media-no">{i + 1}</b>}
+          <MediaView media={resolveMedia(m, signed)} />
+          {m.type !== 'image' && ctl(i, qm.length > 1 ? `Medium ${i + 1}` : 'das Medium')}
         </div>
-      )}
+      ))}
       {q.type === 'task'
         ? <p className="solution"><b>Aufgabe ohne Eingabe:</b> Teams tippen nichts ein, du vergibst 0 bis {q.points} Punkte (nach Abgabeschluss oder bei der Auflösung).{solutionText(q) && <><br /><b>Notiz:</b> <span className="pre">{solutionText(q)}</span></>}</p>
         : <p className="solution"><b>Lösung:</b> <span className="pre">{solutionText(q)}</span></p>}
@@ -413,7 +415,7 @@ function QuestionCard({ q, media, signed }: { q: Question; media: (a: string) =>
       {q.solutionMedia && (
         <div className="media-ctl">
           <div><p className="muted small">Lösungsmedium (erscheint mit der Lösung):</p><MediaView media={resolveMedia(q.solutionMedia, signed)} /></div>
-          {q.solutionMedia.type !== 'image' && ctl}
+          {q.solutionMedia.type !== 'image' && ctl('sol', 'das Lösungsmedium')}
         </div>
       )}
     </>
