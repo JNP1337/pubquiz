@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { hashParams } from '../lib/hooks'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import QRCode from 'qrcode'
+import { hashParams, useNow } from '../lib/hooks'
 import { uid } from '../lib/game'
 import { useRemote } from '../lib/useRemote'
-import { questionMedia, type PublicQuestion } from '../lib/types'
+import { questionMedia, type PublicQuestion, type PublicState } from '../lib/types'
+import { mirrorKey, useMirrorHost, useMirrorView } from '../lib/mirror'
 import { online } from '../lib/transport'
 
 // In offline demo mode several teams share one browser, so keep team data per tab.
@@ -59,6 +61,9 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() => JSON.parse(store.getItem(draftsKey) ?? '{}'))
   const [cur, setCur] = useState(0)
   const prevUnlocked = useRef(0)
+  const mirrorStoreKey = `pubquiz-mirror-${code}-${team.id}`
+  const [readKey, setReadKey] = useState<string | null>(() => store.getItem(mirrorStoreKey))
+  const [inviteOpen, setInviteOpen] = useState(false)
 
   // (re)join until the quizmaster has us
   useEffect(() => {
@@ -91,6 +96,11 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
     return () => clearTimeout(t)
   }, [transport, open, joined, drafts, s?.sentAt]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // team members reading along see the same question and answers
+  const shownCur = Math.max(0, Math.min(cur, qs.length - 1))
+  const readers = useMirrorHost(code, readKey, { cur: shownCur, drafts: Object.fromEntries(Object.entries(drafts).map(([k, d]) => [k, d.value])) })
+  const newReadKey = () => { const k = mirrorKey(); store.setItem(mirrorStoreKey, k); setReadKey(k) }
+
   const setAnswer = (qid: string, value: unknown) => {
     const next = { ...drafts, [qid]: { value, at: Date.now() } }
     setDrafts(next)
@@ -99,15 +109,6 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
 
   if (!s) return <div className="page narrow team"><p>Verbinde mit Quiz {code}…</p></div>
   if (!joined) return <div className="page narrow team"><h2>{team.name}</h2><p>Melde Team an…</p><button className="link" onClick={onLeave}>Anderen Namen / Code verwenden</button></div>
-
-  const myRank = s.ranking?.find(r => r.id === team.id)
-  const q: PublicQuestion | undefined = qs[Math.min(cur, qs.length - 1)]
-  const idx = q ? qs.indexOf(q) : 0
-  const value = q ? (drafts[q.id]?.value ?? defaultValue(q)) : undefined
-  const isSaved = (qid: string) => !!drafts[qid] && (stored[qid] ?? 0) >= drafts[qid].at
-  const answered = (qid: string) => !!drafts[qid] || !!stored[qid]
-  const done = s.done.includes(team.id)
-  const unanswered = qs.filter(x => x.type !== 'task' && !answered(x.id)).length
 
   const finish = () => {
     if (!transport) return
@@ -122,8 +123,97 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
   }
 
   return (
-    <div className="page narrow team">
-      <div className="team-head"><b>{team.name}</b><span className="muted">{s.phase !== 'lobby' ? `Runde ${s.roundIdx + 1}/${s.roundCount}` : code}</span></div>
+    <TeamScreen s={s} team={team} cur={cur} setCur={setCur}
+      drafts={Object.fromEntries(Object.entries(drafts).map(([k, d]) => [k, d.value]))}
+      isSaved={qid => !!drafts[qid] && (stored[qid] ?? 0) >= drafts[qid].at}
+      setAnswer={setAnswer} finish={finish}
+      invite={<>
+        <button className="invite-btn" onClick={() => { if (!readKey) newReadKey(); setInviteOpen(true) }}>
+          👥 Team-Mitglieder einladen{readers ? ` · ${readers} 👀` : ''}
+        </button>
+        {inviteOpen && readKey && <InviteDialog code={code} teamId={team.id} readKey={readKey} readers={readers} onRenew={newReadKey} onClose={() => setInviteOpen(false)} />}
+      </>} />
+  )
+}
+
+function readUrl(code: string, teamId: string, key: string) {
+  return `${location.origin}${location.pathname}#/mitlesen?code=${code}&team=${teamId}&key=${key}${location.hash.includes('local') ? '&local' : ''}`
+}
+
+function InviteDialog({ code, teamId, readKey, readers, onRenew, onClose }: {
+  code: string; teamId: string; readKey: string; readers: number; onRenew: () => void; onClose: () => void
+}) {
+  const url = readUrl(code, teamId, readKey)
+  const [qr, setQr] = useState('')
+  const [copied, setCopied] = useState(false)
+  useEffect(() => { QRCode.toDataURL(url, { margin: 1, width: 360 }).then(setQr) }, [url])
+  return (
+    <div className="invite" onClick={onClose}>
+      <div className="invite-box" onClick={e => e.stopPropagation()}>
+        <h2>Team-Mitglieder einladen</h2>
+        <p>Lasst eure Teammitglieder diesen Code mit der Handykamera scannen. Sie sehen dann live genau das, was auf diesem Gerät zu sehen ist, können aber nichts eintragen oder abgeben.</p>
+        {qr && <img src={qr} alt="QR-Code zum Mitlesen" className="qr" />}
+        <p className={readers ? '' : 'muted'}>{readers ? `👀 ${readers} ${readers === 1 ? 'Person liest' : 'Personen lesen'} mit` : 'Noch niemand liest mit.'}</p>
+        <div className="actions">
+          <button onClick={() => navigator.clipboard?.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) })}>{copied ? '✓ kopiert' : '📋 Link kopieren'}</button>
+          <button onClick={onRenew} title="Alter Code funktioniert danach nicht mehr">🔄 Neuer Code</button>
+        </div>
+        <p className="muted small">»Neuer Code« sperrt alle, die bisher mitlesen, z. B. wenn der Code an ein anderes Team gegangen ist.</p>
+        <button className="primary big" onClick={onClose}>Schließen</button>
+      </div>
+    </div>
+  )
+}
+
+/** Read-only view for team members: mirrors the captain's device. */
+export function Mitlesen() {
+  const p = hashParams()
+  const code = p.get('code')?.toUpperCase() ?? ''
+  const teamId = p.get('team') ?? ''
+  const key = p.get('key') ?? ''
+  if (!code || !teamId || !key) return <div className="page narrow team"><h2>Ungültiger Link</h2><p>Bitte scannt den QR-Code auf dem Gerät eures Teamchefs noch einmal.</p></div>
+  return <Reader code={code} teamId={teamId} readKey={key} />
+}
+
+function Reader({ code, teamId, readKey }: { code: string; teamId: string; readKey: string }) {
+  const { state: s } = useRemote(code)
+  const { view, lastSeen } = useMirrorView(code, readKey)
+  const now = useNow(2000)
+  const team = s?.teams.find(t => t.id === teamId)
+  if (!s || !view) return <div className="page narrow team"><p>Verbinde mit dem Gerät eures Teamchefs…</p><p className="muted small">Klappt das nicht, lasst euch vom Teamchef einen neuen Code zeigen.</p></div>
+  if (!team) return <div className="page narrow team"><p>Euer Team ist (noch) nicht im Quiz angemeldet.</p></div>
+  const stale = now - lastSeen > 15000
+  return (
+    <TeamScreen s={s} team={team} cur={view.cur} drafts={view.drafts}
+      banner={<p className={'read-banner' + (stale ? ' stale' : '')}>{stale ? '⚠️ Keine Verbindung zum Teamchef. Die Anzeige ist evtl. nicht aktuell.' : '👀 Ihr lest beim Teamchef mit. Antworten trägt nur der Teamchef ein.'}</p>} />
+  )
+}
+
+/** What a team device shows. Without setAnswer it is read-only (team members reading along). */
+function TeamScreen({ s, team, cur, setCur, drafts, isSaved, setAnswer, finish, invite, banner }: {
+  s: PublicState; team: { id: string; name: string }; cur: number; drafts: Record<string, unknown>
+  setCur?: (i: number) => void; isSaved?: (qid: string) => boolean; setAnswer?: (qid: string, v: unknown) => void
+  finish?: () => void; invite?: ReactNode; banner?: ReactNode
+}) {
+  const readOnly = !setAnswer
+  const go = setCur ?? (() => {})
+  const qs = s.questions ?? []
+  const open = s.phase === 'question'
+  const stored = s.answeredAt[team.id] ?? {}
+  const has = (qid: string) => drafts[qid] !== undefined
+  const myRank = s.ranking?.find(r => r.id === team.id)
+  const q: PublicQuestion | undefined = qs[Math.max(0, Math.min(cur, qs.length - 1))]
+  const idx = q ? qs.indexOf(q) : 0
+  const value = q ? (has(q.id) ? drafts[q.id] : defaultValue(q)) : undefined
+  const answered = (qid: string) => has(qid) || !!stored[qid]
+  const done = s.done.includes(team.id)
+  const unanswered = qs.filter(x => x.type !== 'task' && !answered(x.id)).length
+
+  return (
+    <div className={'page narrow team' + (readOnly ? ' reading' : '')}>
+      <div className="team-head"><b>{team.name}</b><span className="muted">{s.phase !== 'lobby' ? `Runde ${s.roundIdx + 1}/${s.roundCount}` : s.code}</span></div>
+      {banner}
+      {invite}
 
       {s.phase === 'lobby' && <div className="wait"><h2>Ihr seid dabei! 🎉</h2><p>Gleich geht's los. Schaut auf den Beamer.</p></div>}
       {s.phase === 'roundIntro' && <div className="wait"><h2>Runde {s.roundIdx + 1}</h2><p>{s.roundTitle}</p></div>}
@@ -132,7 +222,7 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
         <>
           <div className="q-tabs">
             {qs.map((x, i) => (
-              <button key={x.id} className={(i === idx ? 'active ' : '') + (answered(x.id) ? 'answered' : '')} onClick={() => setCur(i)}>
+              <button key={x.id} disabled={readOnly && i !== idx} className={(i === idx ? 'active ' : '') + (answered(x.id) ? 'answered' : '')} onClick={() => go(i)}>
                 {i + 1}{x.type === 'task' ? ' 🎭' : answered(x.id) ? ' ✓' : ''}
               </button>
             ))}
@@ -140,17 +230,17 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
           </div>
           <div className="t-question">
             <div className="t-top"><span>Frage {idx + 1}/{s.qCount} · {q.points} P.</span>
-              {open && drafts[q.id] && <span className={isSaved(q.id) ? 'saved' : 'muted'}>{isSaved(q.id) ? '✓ gespeichert' : 'speichert…'}</span>}</div>
+              {open && isSaved && has(q.id) && <span className={isSaved(q.id) ? 'saved' : 'muted'}>{isSaved(q.id) ? '✓ gespeichert' : 'speichert…'}</span>}</div>
             <h2>{q.prompt}</h2>
             {questionMedia(q).filter(m => m.type === 'image').map((m, i) => <MediaView key={i} media={m} />)}
             {questionMedia(q).some(m => m.type === 'audio') && <p className="muted small">🔊 Der Ton läuft vorne.</p>}
             {questionMedia(q).some(m => m.type === 'video') && <p className="muted small">🎬 Das Video läuft vorne am Beamer.</p>}
-            <AnswerInput q={q} value={value} onChange={v => setAnswer(q.id, v)} disabled={!open} />
-            {open && (q.type === 'slider' || q.type === 'order') && !drafts[q.id] && <p className="muted small center-text">Ohne Änderung zählt die aktuelle Position, sobald ihr abgebt.</p>}
-            {open && (
+            <AnswerInput q={q} value={value} onChange={v => setAnswer?.(q.id, v)} disabled={!open || readOnly} />
+            {open && !readOnly && (q.type === 'slider' || q.type === 'order') && !has(q.id) && <p className="muted small center-text">Ohne Änderung zählt die aktuelle Position, sobald ihr abgebt.</p>}
+            {open && !readOnly && (
               <div className="t-nav">
-                <button disabled={idx === 0} onClick={() => setCur(idx - 1)}>◀ Frage {idx}</button>
-                {idx < qs.length - 1 && <button onClick={() => setCur(idx + 1)}>Frage {idx + 2} ▶</button>}
+                <button disabled={idx === 0} onClick={() => go(idx - 1)}>◀ Frage {idx}</button>
+                {idx < qs.length - 1 && <button onClick={() => go(idx + 1)}>Frage {idx + 2} ▶</button>}
               </div>
             )}
             {s.phase === 'reveal' && (
@@ -168,9 +258,11 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
           {open && (
             <div className="t-finish">
               {done
-                ? <p className="notice">✓ Ihr habt als fertig gemeldet. Bis der Quizmaster die Runde schließt, könnt ihr noch ändern.</p>
-                : <button className="primary big submit" onClick={finish}>Fertig – Runde abgeben{unanswered ? ` (${unanswered} offen)` : ''}</button>}
-              <p className="muted small center-text">Alle Antworten werden automatisch gespeichert.</p>
+                ? <p className="notice">✓ {readOnly ? 'Euer Team hat als fertig gemeldet.' : 'Ihr habt als fertig gemeldet.'} Bis der Quizmaster die Runde schließt, {readOnly ? 'kann der Teamchef' : 'könnt ihr'} noch ändern.</p>
+                : finish
+                  ? <button className="primary big submit" onClick={finish}>Fertig – Runde abgeben{unanswered ? ` (${unanswered} offen)` : ''}</button>
+                  : <p className="muted small center-text">{unanswered ? `${unanswered} Fragen noch offen.` : 'Alles beantwortet.'} Abgeben kann nur der Teamchef.</p>}
+              {!readOnly && <p className="muted small center-text">Alle Antworten werden automatisch gespeichert.</p>}
             </div>
           )}
         </>

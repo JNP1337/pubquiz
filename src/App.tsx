@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Host } from './views/Host'
 import { Beamer } from './views/Beamer'
-import { Team } from './views/Team'
+import { Team, Mitlesen } from './views/Team'
 import { Korrektur } from './views/Korrektur'
 
 function route() { return location.hash.replace(/^#\/?/, '').split('?')[0] }
@@ -16,6 +16,7 @@ export default function App() {
   if (r === 'host') return <Host />
   if (r === 'beamer') return <Beamer key={location.hash} />
   if (r === 'play') return <Team />
+  if (r === 'mitlesen') return <Mitlesen key={location.hash} />
   if (r === 'korrektur') return <Korrektur />
   return (
     <div className="page narrow home">
