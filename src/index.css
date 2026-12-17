@@ -216,3 +216,4 @@ button.sel { background: var(--accent); color: #1a1a1a; }
 .reading .abcd-btn:disabled { opacity: .7; }
 .reading .abcd-btn.selected:disabled, .reading .q-tabs .active:disabled { opacity: 1; }
 .reading input:disabled, .reading textarea:disabled, .reading select:disabled { opacity: 1; color: inherit; -webkit-text-fill-color: currentColor; }
+.host-note { background: #3a3520; padding: .6em .9em; border-radius: 10px; border-left: 4px solid var(--accent); }

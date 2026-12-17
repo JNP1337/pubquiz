@@ -317,6 +317,7 @@ function HostRunning({ initial: init0, onReset }: { initial: HostState; onReset:
             <div key={fq.id} className="grade-block">
               <h3>{round.questions.indexOf(fq) + 1}. {fq.prompt}</h3>
               {solutionText(fq) && <p className="solution"><b>{fq.type === 'task' ? 'Notiz:' : 'Lösung:'}</b> <span className="pre">{solutionText(fq)}</span></p>}
+              {fq.note && <NoteBox note={fq.note} />}
               <AnswersTable s={s} q={fq} onGrade={(teamId, p) => update(d => { (d.grades[fq.id] ??= {})[teamId] = p })} />
             </div>
           ))}
@@ -384,6 +385,10 @@ function ModAccess({ code, modKey, seen, onRenew }: { code: string; modKey: stri
   )
 }
 
+function NoteBox({ note }: { note: string }) {
+  return <p className="host-note"><b>📝 Deine Notiz:</b> <span className="pre">{note}</span></p>
+}
+
 function QuestionCard({ q, media, signed }: { q: Question; media: (a: string, target: MediaTarget) => void; signed: Signed }) {
   const qm = questionMedia(q)
   const ctl = (target: MediaTarget, label: string) => (
@@ -408,6 +413,7 @@ function QuestionCard({ q, media, signed }: { q: Question; media: (a: string, ta
       {q.type === 'task'
         ? <p className="solution"><b>Aufgabe ohne Eingabe:</b> Teams tippen nichts ein, du vergibst 0 bis {q.points} Punkte (nach Abgabeschluss oder bei der Auflösung).{solutionText(q) && <><br /><b>Notiz:</b> <span className="pre">{solutionText(q)}</span></>}</p>
         : <p className="solution"><b>Lösung:</b> <span className="pre">{solutionText(q)}</span></p>}
+      {q.note && <NoteBox note={q.note} />}
       {q.type === 'order' && q.options?.some(isImageItem) && (
         <OrderImageRow items={q.options} numbered
           images={Object.fromEntries(q.options.filter(isImageItem).map(o => [o, resolveMedia({ type: 'image', src: o }, signed).src]))} />

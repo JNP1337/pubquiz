@@ -53,7 +53,7 @@ export function rowsToQuiz(rows: Cell[][], title: string, mediaBase: string): Im
     round: col('Runde'), roundName: col('Rundenname'), type: col('Fragetyp'), prompt: col('Frage'),
     mtype: col('Medientyp'), mfile: col('Mediendatei'), smfile: col('Lösungsmedium') >= 0 ? col('Lösungsmedium') : col('Lösungsbild'), opt: [1, 2, 3, 4, 5, 6].map(i => col('Option ' + i)),
     sol: col('Lösung'), pts: col('Punkte'), time: col('Zeit'), min: col('Min'), max: col('Max'),
-    step: col('Schritt'), count: col('Anzahl'), unit: col('Einheit'), tol: col('Toleranz'),
+    step: col('Schritt'), count: col('Anzahl'), unit: col('Einheit'), tol: col('Toleranz'), note: col('Notiz'),
   }
   if (C.type < 0 || C.prompt < 0) return { quiz: { title, rounds: [] }, errors: ['Spalten »Fragetyp« und »Frage« nicht gefunden. Bitte die Vorlage verwenden.'], skippedExamples }
 
@@ -71,6 +71,7 @@ export function rowsToQuiz(rows: Cell[][], title: string, mediaBase: string): Im
     const opts = C.opt.map(c => (c >= 0 ? str(r[c]) : '')).filter(Boolean)
     const q: Question = { id: `r${line}`, type, prompt, points: num(r[C.pts]) ?? 1 }
     const t = num(r[C.time]); if (t) q.timeLimit = t
+    const note = C.note >= 0 ? str(r[C.note]) : ''; if (note) q.note = note
     const mfile = C.mfile >= 0 ? str(r[C.mfile]) : ''
     if (mfile) {
       const files = splitFiles(mfile), mtype = MEDIA[str(r[C.mtype]).toLowerCase()]

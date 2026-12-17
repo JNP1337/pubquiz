@@ -12,6 +12,7 @@ export interface Question {
   solutionMedia?: Media       // shown together with the solution (e.g. the full picture)
   points: number
   timeLimit?: number
+  note?: string               // »Notiz (nur für dich)«: only shown in the quizmaster view
   options?: string[]          // abcd: 4 answers; order: items in correct order (text or image file names)
   pairs?: [string, string][]  // match: correct pairs
   correct?: string            // task: optional note for the quizmaster / solution text; abcd: 'A'..'D' or several letters ('AC') = several correct; free: accepted answers separated by ';'
