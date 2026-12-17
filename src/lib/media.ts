@@ -1,4 +1,4 @@
-import type { Media, Quiz } from './types'
+import { questionMedia, type Media, type Quiz } from './types'
 import { online, supabase } from './transport'
 import { isImageItem } from './items'
 
@@ -20,7 +20,7 @@ export function mediaName(src: string): string | null {
 export function quizMediaNames(quiz: Quiz): string[] {
   const names = new Set<string>()
   for (const r of quiz.rounds) for (const q of r.questions) {
-    for (const m of [q.media, q.solutionMedia]) {
+    for (const m of [...questionMedia(q), q.solutionMedia]) {
       const n = m && mediaName(m.src)
       if (n) names.add(n)
     }

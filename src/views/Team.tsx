@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { hashParams } from '../lib/hooks'
 import { uid } from '../lib/game'
 import { useRemote } from '../lib/useRemote'
-import type { PublicQuestion } from '../lib/types'
+import { questionMedia, type PublicQuestion } from '../lib/types'
 import { online } from '../lib/transport'
 
 // In offline demo mode several teams share one browser, so keep team data per tab.
@@ -142,8 +142,9 @@ function TeamPlay({ code, team, onLeave }: { code: string; team: { id: string; n
             <div className="t-top"><span>Frage {idx + 1}/{s.qCount} · {q.points} P.</span>
               {open && drafts[q.id] && <span className={isSaved(q.id) ? 'saved' : 'muted'}>{isSaved(q.id) ? '✓ gespeichert' : 'speichert…'}</span>}</div>
             <h2>{q.prompt}</h2>
-            {q.media?.type === 'image' && <MediaView media={q.media} />}
-            {q.media && q.media.type !== 'image' && <p className="muted small">{q.media.type === 'audio' ? '🔊 Der Ton läuft vorne.' : '🎬 Das Video läuft vorne am Beamer.'}</p>}
+            {questionMedia(q).filter(m => m.type === 'image').map((m, i) => <MediaView key={i} media={m} />)}
+            {questionMedia(q).some(m => m.type === 'audio') && <p className="muted small">🔊 Der Ton läuft vorne.</p>}
+            {questionMedia(q).some(m => m.type === 'video') && <p className="muted small">🎬 Das Video läuft vorne am Beamer.</p>}
             <AnswerInput q={q} value={value} onChange={v => setAnswer(q.id, v)} disabled={!open} />
             {open && (q.type === 'slider' || q.type === 'order') && !drafts[q.id] && <p className="muted small center-text">Ohne Änderung zählt die aktuelle Position, sobald ihr abgebt.</p>}
             {open && (

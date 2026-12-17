@@ -1,6 +1,6 @@
-import type { Media, PublicQuestion } from '../lib/types'
+import { questionMedia, type Media, type PublicQuestion } from '../lib/types'
 import { LETTERS } from '../lib/game'
-import { MediaView } from './MediaView'
+import { MediaList, MediaView } from './MediaView'
 import { OrderImageRow } from './OrderItem'
 import type { Transport } from '../lib/transport'
 
@@ -11,17 +11,16 @@ export const typeLabel = (t: string) => TYPE_LABEL[t] ?? t
 
 /** Big projector rendering of a question. */
 export function QuestionDisplay({ q, transport, correctLetters, solutionMedia, solutionOrder }: { q: PublicQuestion; transport?: Transport; correctLetters?: string[]; solutionMedia?: Media; solutionOrder?: string[] }) {
-  // play/pause from the quizmaster goes to the solution clip once it is shown, otherwise to the question media
-  const solCtl = !!solutionMedia && solutionMedia.type !== 'image'
+  const qm = questionMedia(q)
   return (
     <div className="qdisplay">
       <div className="qprompt">{q.prompt}</div>
       {solutionMedia ? (
-        <div className={'media-pair' + (q.media ? '' : ' single')}>
-          {q.media && <figure><MediaView media={q.media} transport={solCtl ? undefined : transport} big /><figcaption>Frage</figcaption></figure>}
-          <figure className="sol"><MediaView media={solutionMedia} transport={solCtl ? transport : undefined} big /><figcaption>Lösung</figcaption></figure>
+        <div className={'media-pair' + (qm.length ? '' : ' single')}>
+          {qm.length > 0 && <figure><MediaList list={qm} transport={transport} big /><figcaption>Frage</figcaption></figure>}
+          <figure className="sol"><MediaView media={solutionMedia} transport={transport} target="sol" big /><figcaption>Lösung</figcaption></figure>
         </div>
-      ) : q.media && <MediaView media={q.media} transport={transport} big />}
+      ) : qm.length > 0 && <MediaList list={qm} transport={transport} big />}
       {(q.multi || (q.answerCount ?? 1) > 1) && (
         <div className="multi-hint">{q.multi ? 'Mehrere Antworten können richtig sein' : `Nennt ${q.answerCount} Antworten`}</div>
       )}
